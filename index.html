@@ -621,6 +621,7 @@ async function refresh() {
   const c = $('#thumb'); const w = c.clientWidth || 500;
   WQ.drawCanvas(c, m, img, Math.min(6, w * (devicePixelRatio || 2) / m.pw));
   thumbQueue = themeCanvases.slice(); drawThumbs();
+  prebuildPdf();
   if (!$('#shPrev').hidden) { drawBig(m, img); if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); } }
 }
 function drawBig(m, img) { WQ.drawCanvas($('#bigc'), m, img, 7); }
@@ -709,8 +710,25 @@ $('#bPrevThumb').onclick = $('#bPreview').onclick = openPreview;
 
 /* ---------- печать без сохранения ---------- */
 // Лист рисуется картинкой A4 (книжная; альбомный лист поворачивается на бумаге) и отправляется в системное окно печати.
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// На iPhone системное окно печати из приложения на экране «Домой» не открывается.
+// Поэтому там печать идёт через меню «Поделиться» с готовым PDF: в нём есть пункт «Напечатать», файл никуда не сохраняется.
+async function printViaShare(btn) {
+  const key = keyOf('pdf');
+  let blob = ready.pdf && ready.pdf.key === key ? ready.pdf.blob : null;
+  if (!blob) { await busy(btn, async () => { blob = await prepare('pdf'); }); if (!blob) return; }
+  const file = new File([blob], fileName('pdf'), { type: 'application/pdf' });
+  if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return toast('Не получилось открыть печать. Нажмите «Скачать PDF» и выберите «Напечатать»');
+  try { await navigator.share({ files: [file] }); }
+  catch (e) {
+    if (e && e.name === 'AbortError') return;
+    // iOS разрешает «Поделиться» только сразу после нажатия: файл уже готов, второе нажатие сработает мгновенно
+    toast('Файл для печати готов — нажмите «Печать» ещё раз');
+  }
+}
 async function printSheet(btn) {
   if (!checkNets()) return;
+  if (IOS) { toast('В открывшемся меню выберите «Напечатать»'); return printViaShare(btn); }
   if (typeof window.print !== 'function') return toast('Печать здесь недоступна. Скачайте PDF и выберите «Напечатать»');
   await busy(btn, async () => {
     const { m, img } = await model();
@@ -729,6 +747,13 @@ async function printSheet(btn) {
     if (im.decode) await im.decode().catch(() => {});
   });
   if ($('#printArea img')) window.print();
+}
+// На iPhone держим PDF готовым заранее, чтобы «Печать» открывалась с первого нажатия
+let preT = null;
+function prebuildPdf() {
+  if (!IOS) return;
+  clearTimeout(preT);
+  preT = setTimeout(() => { if (st.nets.every(n => (n.ssid || '').trim())) prepare('pdf').catch(() => {}); }, 900);
 }
 $('#bPrint').onclick = function () { printSheet(this); };
 $('#bPrint2').onclick = function () { printSheet(this); };
