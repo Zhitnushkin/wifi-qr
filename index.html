@@ -83,6 +83,11 @@ h2 .sp{flex:1}
 .tile .nm{font-size:12px;line-height:1.2;text-align:center;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
 .tile.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent),inset 0 1px 0 var(--hi)}
 .tile.on .nm{color:var(--ink);font-weight:600}
+.srow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}
+.sim{width:58px;height:40px;border-radius:8px;background:#fff;display:grid;place-items:center;flex:none;overflow:hidden}.sim img{max-width:90%;max-height:85%;object-fit:contain}
+.snm{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib.g{width:42px;height:42px;font-size:24px;font-weight:400}.ib:disabled{opacity:.3}
+.spc{min-width:62px;border:0;background:none;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--ink);padding:8px 0}
 .tile .num{position:absolute;top:-7px;right:-7px;min-width:26px;height:26px;border-radius:13px;background:linear-gradient(180deg,#c9a066,#9c7338);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid var(--bg)}
 .tile .del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:13px;background:var(--bad);color:#fff;display:none;place-items:center;font-size:18px;line-height:1;border:2px solid var(--bg);font-weight:700}
 .editing .tile .del{display:grid}
@@ -141,6 +146,7 @@ h2 .sp{flex:1}
   <h2>Логотипы <span class="small" style="text-transform:none;letter-spacing:0">до 3</span> <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></h2>
   <div class="logos" id="logos"></div>
   <p class="note" id="logoNote">Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».</p>
+  <div id="sizes" hidden><h2>Размер логотипов на листе</h2><div class="card" id="sizeList"></div></div>
   <button class="btn wide" id="bRestore" hidden style="margin-top:10px">Вернуть стандартные логотипы</button>
  </main>
  <div class="bar"><div class="in"><button class="btn main" id="bPreview">Просмотр и скачивание</button></div></div>
@@ -152,6 +158,7 @@ h2 .sp{flex:1}
  <h3>Просмотр</h3>
  <div class="zoomwrap" id="zw"><canvas class="big" id="bigc"></canvas></div>
  <p class="note" style="text-align:center;margin:8px 0 0">Нажмите на лист, чтобы увеличить</p>
+ <div id="prevSizes" hidden><h2>Размер логотипов</h2><div class="card" id="prevSizeList"></div></div>
  <div class="acts">
   <button class="btn main" id="bPdf">Скачать PDF</button>
   <button class="btn blue" id="bDocx">Скачать Word</button>
@@ -199,6 +206,7 @@ function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch 
 let st = load(K.state, null) || { nets: [{ ssid: '', pass: '' }], orient: 'L', logos: [] };
 // раньше был один логотип (st.logo) — переносим в список
 if (!Array.isArray(st.logos)) st.logos = st.logo ? [st.logo] : [];
+if (!st.logoScale || typeof st.logoScale !== 'object') st.logoScale = {};
 delete st.logo;
 const MAXL = 3;
 if (!Array.isArray(st.nets) || !st.nets.length) st.nets = [{ ssid: '', pass: '' }];
@@ -258,6 +266,7 @@ function renderLogos() {
   $('#bEditLogos').textContent = editing ? 'Готово' : 'Изменить';
   $('#bEditLogos').classList.toggle('on', editing);
   $('#bRestore').hidden = !hidden.length;
+  renderSizes();
   $('#logoNote').textContent = editing ? 'Нажмите на логотип, чтобы удалить его.' : 'Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».';
 }
 $('#bEditLogos').onclick = () => { editing = !editing; renderLogos(); };
@@ -275,10 +284,30 @@ async function deleteLogo(l) {
   if (l.builtin) { hidden.push(l.id); save(K.hidden, hidden); }
   else { await dbDel(l.id).catch(() => {}); userLogos = userLogos.filter(x => x.id !== l.id); if (l.url) URL.revokeObjectURL(l.url); }
   imgCache.delete(l.id);
+  delete st.logoScale[l.id];
   if (st.logos.includes(l.id)) { st.logos = st.logos.filter(x => x !== l.id); persist(); refresh(); }
   renderLogos();
   if (!logoList().length) { editing = false; renderLogos(); }
 };
+
+/* ---------- размер логотипов ---------- */
+const SMIN = 0.4, SMAX = 2.5, SSTEP = 0.1;
+function renderSizes() {
+  const ls = st.logos.map(findLogo).filter(Boolean);
+  $('#sizes').hidden = !ls.length || editing;
+  $('#prevSizes').hidden = !ls.length;
+  for (const box of [$('#sizeList'), $('#prevSizeList')]) { box.innerHTML = ''; ls.forEach(l => {
+    const r = document.createElement('div'); r.className = 'srow';
+    r.innerHTML = '<div class="sim"><img alt=""></div><div class="snm"></div><button class="ib g" data-d="-1" aria-label="Меньше">−</button><button class="spc" aria-label="Обычный размер"></button><button class="ib g" data-d="1" aria-label="Больше">+</button>';
+    r.querySelector('img').src = urlOf(l); r.querySelector('.snm').textContent = l.name;
+    const pc = r.querySelector('.spc');
+    const show = () => { const v = st.logoScale[l.id] || 1; pc.textContent = Math.round(v * 100) + '%'; r.querySelector('[data-d="-1"]').disabled = v <= SMIN + 1e-6; r.querySelector('[data-d="1"]').disabled = v >= SMAX - 1e-6; };
+    const set = v => { v = Math.round(Math.max(SMIN, Math.min(SMAX, v)) * 10) / 10; if (v === 1) delete st.logoScale[l.id]; else st.logoScale[l.id] = v; persist(); renderSizes(); refreshSoon(); };
+    r.querySelectorAll('[data-d]').forEach(b => b.onclick = () => set((st.logoScale[l.id] || 1) + SSTEP * +b.dataset.d));
+    pc.onclick = () => set(1);
+    show(); box.appendChild(r);
+  }); }
+}
 
 /* ---------- добавление логотипа из фото ---------- */
 let crop = null; // {img, w, h, x0,y0,x1,y1 (0..1)}
@@ -421,7 +450,7 @@ async function model() {
   const ls = st.logos.map(findLogo).filter(Boolean);
   const imgs0 = await Promise.all(ls.map(loadImg));
   const logo = ls.filter((l, i) => imgs0[i]), img = imgs0.filter(Boolean);
-  const m = WQ.layout(st, img.map(im => ({ w: im.naturalWidth, h: im.naturalHeight })), measure);
+  const m = WQ.layout(st, img.map((im, i) => ({ w: im.naturalWidth, h: im.naturalHeight, s: st.logoScale[logo[i].id] || 1 })), measure);
   return { m, img, logo };
 }
 let rt = null;
@@ -430,7 +459,7 @@ async function refresh() {
   const { m, img } = await model();
   const c = $('#thumb'); const w = c.clientWidth || 500;
   WQ.drawCanvas(c, m, img, Math.min(6, w * (devicePixelRatio || 2) / m.pw));
-  if (!$('#shPrev').hidden) drawBig(m, img);
+  if (!$('#shPrev').hidden) { drawBig(m, img); if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); } }
 }
 function drawBig(m, img) { WQ.drawCanvas($('#bigc'), m, img, 7); }
 $('#bigc').onclick = () => $('#zw').classList.toggle('z');

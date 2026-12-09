@@ -33,7 +33,7 @@
   const QZ = 2; // белая рамка вокруг QR, в модулях (входит в размер картинки)
 
   /* ---------- раскладка ---------- */
-  // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logos: [{w,h}] (0–3); measure(text,bold,pt)->мм
+  // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logos: [{w,h,s}] (0–3, s — масштаб); measure(text,bold,pt)->мм
   function layout(st, logos, measure) {
     logos = (logos || []).filter(l => l && l.w && l.h).slice(0, 3);
     const L = st.orient !== 'P';
@@ -52,8 +52,10 @@
     const LGAP = 10;
     if (logos.length) {
       const base = (L ? 22 : 26) * (small ? 0.75 : 1) * (N === 3 && !L ? 0.85 : 1);
-      const maxOne = L ? 100 : 90, maxAll = L ? 220 : 170;
-      logoWs = logos.map(l => Math.min(maxOne, base * l.w / l.h));
+      // l.s — размер, выбранный пользователем (1 = обычный, 0.4…2.5)
+      const sc = logos.map(l => Math.max(0.4, Math.min(2.5, +l.s || 1)));
+      const maxH = L ? 60 : 80, maxAll = cw;
+      logoWs = logos.map((l, i) => Math.min((L ? 100 : 90) * sc[i], base * sc[i] * l.w / l.h, maxH * l.w / l.h));
       const hs = logos.map((l, i) => logoWs[i] * l.h / l.w);
       let tot = logoWs.reduce((a, b) => a + b, 0) + LGAP * (logos.length - 1);
       if (tot > maxAll) { const k = (maxAll - LGAP * (logos.length - 1)) / (tot - LGAP * (logos.length - 1)); logoWs = logoWs.map(w => w * k); hs.forEach((h, i) => hs[i] = h * k); tot = maxAll; }
