@@ -33,8 +33,9 @@
   const QZ = 2; // белая рамка вокруг QR, в модулях (входит в размер картинки)
 
   /* ---------- раскладка ---------- */
-  // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logo: {w,h} | null; measure(text,bold,pt)->мм
-  function layout(st, logo, measure) {
+  // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logos: [{w,h}] (0–3); measure(text,bold,pt)->мм
+  function layout(st, logos, measure) {
+    logos = (logos || []).filter(l => l && l.w && l.h).slice(0, 3);
     const L = st.orient !== 'P';
     const nets = st.nets.slice(0, 5);
     const N = Math.max(1, nets.length);
@@ -46,12 +47,18 @@
     const cellW = cw / maxCols;
     const small = N >= 4;
 
-    let logoW = 0, logoH = 0;
-    if (logo && logo.w && logo.h) {
-      logoH = (L ? 22 : 26) * (small ? 0.75 : 1) * (N === 3 && !L ? 0.85 : 1);
-      logoW = logoH * logo.w / logo.h;
-      const maxW = L ? 100 : 90;
-      if (logoW > maxW) { logoW = maxW; logoH = logoW * logo.h / logo.w; }
+    // логотипы стоят в ряд по центру, одной высоты; слишком широкие ужимаются
+    let logoH = 0, logoW = 0, logoWs = [];
+    const LGAP = 10;
+    if (logos.length) {
+      const base = (L ? 22 : 26) * (small ? 0.75 : 1) * (N === 3 && !L ? 0.85 : 1);
+      const maxOne = L ? 100 : 90, maxAll = L ? 220 : 170;
+      logoWs = logos.map(l => Math.min(maxOne, base * l.w / l.h));
+      const hs = logos.map((l, i) => logoWs[i] * l.h / l.w);
+      let tot = logoWs.reduce((a, b) => a + b, 0) + LGAP * (logos.length - 1);
+      if (tot > maxAll) { const k = (maxAll - LGAP * (logos.length - 1)) / (tot - LGAP * (logos.length - 1)); logoWs = logoWs.map(w => w * k); hs.forEach((h, i) => hs[i] = h * k); tot = maxAll; }
+      logoW = tot; logoH = Math.max.apply(null, hs);
+      logoWs = logoWs.map((w, i) => ({ w, h: hs[i] }));
     }
     const titlePt = small ? 18 : 20, capPt = 10;
     const fixed = (logoH ? logoH + SP.logoAfter * PT : 0) + titlePt * LH * PT + (SP.titleAfter + SP.gridBefore + SP.capBefore) * PT +
@@ -88,7 +95,11 @@
     const H = fixed - (rows.length - 1) * SP.rowGap * PT + rows.length * cellH + (rows.length - 1) * SP.rowGap * PT;
     let y = my + Math.max(0, (ch - H) / 2);
     const items = [];
-    if (logoH) { items.push({ type: 'logo', x: (pw - logoW) / 2, y, w: logoW, h: logoH }); y += logoH + SP.logoAfter * PT; }
+    if (logoH) {
+      let x = (pw - logoW) / 2;
+      logoWs.forEach((d, i) => { items.push({ type: 'logo', i, x, y: y + (logoH - d.h) / 2, w: d.w, h: d.h, slotX: x, slotH: logoH }); x += d.w + LGAP; });
+      y += logoH + SP.logoAfter * PT;
+    }
     items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: COL.gold }] });
     y += titlePt * LH * PT + (SP.titleAfter + SP.gridBefore) * PT;
     let idx = 0;
@@ -105,19 +116,19 @@
     });
     y += SP.capBefore * PT;
     items.push({ type: 'line', cx: pw / 2, y, h: capPt * LH * PT, runs: [{ t: CAPTION, pt: capPt, bold: false, color: COL.gray }] });
-    return { L, pw, ph, mx, my, rows, cellW, F, q, lineH, titlePt, capPt, logoW, logoH, items, lines, nets };
+    return { L, pw, ph, mx, my, rows, cellW, F, q, lineH, titlePt, capPt, logoW, logoH, LGAP, items, lines, nets };
   }
 
   /* ---------- превью на canvas ---------- */
   const FAM = 'WQ Montserrat';
   function baseOf(it) { const m = Math.max.apply(null, it.runs.map(r => r.pt)) * PT; return it.y + (it.h - (ASC + DSC) * m) / 2 + ASC * m; }
-  function drawCanvas(cv, model, logoImg, pxPerMm) {
+  function drawCanvas(cv, model, logoImgs, pxPerMm) {
     const s = pxPerMm;
     cv.width = Math.round(model.pw * s); cv.height = Math.round(model.ph * s);
     const c = cv.getContext('2d');
     c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
     for (const it of model.items) {
-      if (it.type === 'logo' && logoImg) { c.imageSmoothingQuality = 'high'; c.drawImage(logoImg, it.x * s, it.y * s, it.w * s, it.h * s); }
+      if (it.type === 'logo' && logoImgs[it.i]) { c.imageSmoothingQuality = 'high'; c.drawImage(logoImgs[it.i], it.x * s, it.y * s, it.w * s, it.h * s); }
       if (it.type === 'qr') {
         const n = it.m.length, mod = it.size / (n + 2 * QZ);
         c.fillStyle = '#000';
@@ -148,15 +159,15 @@
   }
 
   /* ---------- PDF ---------- */
-  // fonts: {regular: base64, bold: base64}; logo: {dataUrl, fmt:'PNG'|'JPEG'}
-  function buildPdf(model, fonts, logo) {
+  // fonts: {regular: base64, bold: base64}; logos: [{dataUrl, fmt:'PNG'|'JPEG'}]
+  function buildPdf(model, fonts, logos) {
     const { jsPDF } = g.jspdf;
     const doc = new jsPDF({ orientation: model.L ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true });
     doc.addFileToVFS('Montserrat-Regular.ttf', fonts.regular); doc.addFont('Montserrat-Regular.ttf', 'Montserrat', 'normal');
     doc.addFileToVFS('Montserrat-Bold.ttf', fonts.bold); doc.addFont('Montserrat-Bold.ttf', 'Montserrat', 'bold');
     doc.setProperties({ title: 'Wi-Fi', creator: 'Wi-Fi QR' });
     for (const it of model.items) {
-      if (it.type === 'logo' && logo) doc.addImage(logo.dataUrl, logo.fmt, it.x, it.y, it.w, it.h, undefined, 'SLOW');
+      if (it.type === 'logo' && logos[it.i]) doc.addImage(logos[it.i].dataUrl, logos[it.i].fmt, it.x, it.y, it.w, it.h, 'logo' + it.i, 'SLOW');
       if (it.type === 'qr') {
         const n = it.m.length, mod = it.size / (n + 2 * QZ);
         doc.setFillColor(0, 0, 0);
@@ -213,8 +224,8 @@
   function pImg(rid, wMm, hMm, name, after) {
     return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="' + Math.round(after * 20) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' + drawing(rid, wMm, hMm, name) + '</w:p>';
   }
-  // fontsBytes: {regular: Uint8Array, bold: Uint8Array}; logo: {bytes, ext:'png'|'jpeg'} | null
-  async function buildDocx(model, fontsBytes, logo) {
+  // fontsBytes: {regular: Uint8Array, bold: Uint8Array}; logos: [{bytes, ext:'png'|'jpeg'}]
+  async function buildDocx(model, fontsBytes, logos) {
     picId = 1;
     const zip = new g.JSZip();
     const rels = [], media = [];
@@ -226,7 +237,18 @@
     const top = Math.max(0, it[0].y - model.my);
     if (top > 0.3) body += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="' + tw(top) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
     let i = 0;
-    if (it[i].type === 'logo') { const rid = addImg(logo.bytes, logo.ext); body += pImg(rid, it[i].w, it[i].h, 'Логотип', SP.logoAfter); i++; }
+    const lg = it.filter(x => x.type === 'logo');
+    if (lg.length === 1) { const rid = addImg(logos[0].bytes, logos[0].ext); body += pImg(rid, lg[0].w, lg[0].h, 'Логотип', SP.logoAfter); }
+    else if (lg.length > 1) {
+      // несколько логотипов: таблица без рамок в одну строку, по центру
+      const g = model.LGAP;
+      body += '<w:tbl><w:tblPr><w:tblW w:w="' + tw(model.logoW + g) + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>' +
+        lg.map(x => '<w:gridCol w:w="' + tw(x.w + g) + '"/>').join('') + '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>' +
+        lg.map((x, k) => { const rid = addImg(logos[k].bytes, logos[k].ext); return '<w:tc><w:tcPr><w:tcW w:w="' + tw(x.w + g) + '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>' + pImg(rid, x.w, x.h, 'Логотип ' + (k + 1), 0) + '</w:tc>'; }).join('') +
+        '</w:tr></w:tbl>';
+      body += '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="' + Math.round(SP.logoAfter * 20) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    }
+    i += lg.length;
     body += pText(it[i].runs, it[i].h, 0, SP.titleAfter); i++;
     // таблицы по строкам сетки
     const qrItems = it.filter(x => x.type === 'qr');

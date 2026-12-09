@@ -83,6 +83,7 @@ h2 .sp{flex:1}
 .tile .nm{font-size:12px;line-height:1.2;text-align:center;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
 .tile.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent),inset 0 1px 0 var(--hi)}
 .tile.on .nm{color:var(--ink);font-weight:600}
+.tile .num{position:absolute;top:-7px;right:-7px;min-width:26px;height:26px;border-radius:13px;background:linear-gradient(180deg,#c9a066,#9c7338);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid var(--bg)}
 .tile .del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:13px;background:var(--bad);color:#fff;display:none;place-items:center;font-size:18px;line-height:1;border:2px solid var(--bg);font-weight:700}
 .editing .tile .del{display:grid}
 .editing .tile{animation:wig .32s ease-in-out infinite alternate}
@@ -137,9 +138,9 @@ h2 .sp{flex:1}
    <button data-o="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="2"/></svg>Книжная</button>
   </div>
 
-  <h2>Логотип <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></h2>
+  <h2>Логотипы <span class="small" style="text-transform:none;letter-spacing:0">до 3</span> <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></h2>
   <div class="logos" id="logos"></div>
-  <p class="note" id="logoNote">Новый логотип можно сфотографировать или выбрать из «Фото» и «Файлов». Он сохранится в приложении.</p>
+  <p class="note" id="logoNote">Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».</p>
   <button class="btn wide" id="bRestore" hidden style="margin-top:10px">Вернуть стандартные логотипы</button>
  </main>
  <div class="bar"><div class="in"><button class="btn main" id="bPreview">Просмотр и скачивание</button></div></div>
@@ -195,7 +196,11 @@ const BUILTIN = [
 /* ---------- хранение ---------- */
 function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
 function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-let st = load(K.state, null) || { nets: [{ ssid: '', pass: '' }], orient: 'L', logo: null };
+let st = load(K.state, null) || { nets: [{ ssid: '', pass: '' }], orient: 'L', logos: [] };
+// раньше был один логотип (st.logo) — переносим в список
+if (!Array.isArray(st.logos)) st.logos = st.logo ? [st.logo] : [];
+delete st.logo;
+const MAXL = 3;
 if (!Array.isArray(st.nets) || !st.nets.length) st.nets = [{ ssid: '', pass: '' }];
 let hidden = load(K.hidden, []);
 const persist = () => save(K.state, st);
@@ -233,12 +238,18 @@ function renderLogos() {
     const b = document.createElement('button'); b.className = 'tile' + (on ? ' on' : ''); b.innerHTML = '<div class="im ' + cls + '">' + inner + '</div><div class="nm"></div>';
     b.querySelector('.nm').textContent = name; b.onclick = click; box.appendChild(b); return b;
   };
-  if (!editing) mk('none', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>', 'Без логотипа', !st.logo, () => { st.logo = null; persist(); renderLogos(); refresh(); });
+  if (!editing) mk('none', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>', 'Без логотипа', !st.logos.length, () => { st.logos = []; persist(); renderLogos(); refresh(); });
   for (const l of logoList()) {
-    const t = mk('', '', l.name, st.logo === l.id && !editing, () => {
+    const pos = st.logos.indexOf(l.id);
+    const t = mk('', '', l.name, pos >= 0 && !editing, () => {
       if (editing) return askDelete(l);
-      st.logo = l.id; persist(); renderLogos(); refresh();
+      const p = st.logos.indexOf(l.id);
+      if (p >= 0) st.logos.splice(p, 1);
+      else if (st.logos.length >= MAXL) return toast('На листе помещается до 3 логотипов. Снимите один, чтобы выбрать другой');
+      else st.logos.push(l.id);
+      persist(); renderLogos(); refresh();
     });
+    if (pos >= 0 && !editing) { const nb = document.createElement('span'); nb.className = 'num'; nb.textContent = pos + 1; t.appendChild(nb); }
     const im = new Image(); im.alt = l.name; im.src = urlOf(l); im.decoding = 'async'; t.querySelector('.im').appendChild(im);
     const d = document.createElement('span'); d.className = 'del'; d.textContent = '−'; d.setAttribute('aria-hidden', 'true'); t.appendChild(d);
     t.setAttribute('aria-label', editing ? 'Удалить ' + l.name : l.name);
@@ -247,7 +258,7 @@ function renderLogos() {
   $('#bEditLogos').textContent = editing ? 'Готово' : 'Изменить';
   $('#bEditLogos').classList.toggle('on', editing);
   $('#bRestore').hidden = !hidden.length;
-  $('#logoNote').textContent = editing ? 'Нажмите на логотип, чтобы удалить его.' : 'Новый логотип можно сфотографировать или выбрать из «Фото» и «Файлов». Он сохранится в приложении.';
+  $('#logoNote').textContent = editing ? 'Нажмите на логотип, чтобы удалить его.' : 'Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».';
 }
 $('#bEditLogos').onclick = () => { editing = !editing; renderLogos(); };
 $('#bRestore').onclick = () => { hidden = []; save(K.hidden, hidden); renderLogos(); toast('Стандартные логотипы возвращены'); };
@@ -264,7 +275,7 @@ async function deleteLogo(l) {
   if (l.builtin) { hidden.push(l.id); save(K.hidden, hidden); }
   else { await dbDel(l.id).catch(() => {}); userLogos = userLogos.filter(x => x.id !== l.id); if (l.url) URL.revokeObjectURL(l.url); }
   imgCache.delete(l.id);
-  if (st.logo === l.id) { st.logo = null; persist(); refresh(); }
+  if (st.logos.includes(l.id)) { st.logos = st.logos.filter(x => x !== l.id); persist(); refresh(); }
   renderLogos();
   if (!logoList().length) { editing = false; renderLogos(); }
 };
@@ -370,7 +381,7 @@ $('#bSaveLogo').onclick = async () => {
   const n = userLogos.length + 1;
   const l = { id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: $('#logoName').value.trim() || 'Мой логотип ' + n, blob, w: cv.width, h: cv.height, created: Date.now() };
   try { await dbPut(l); } catch (e) { toast('Не удалось сохранить логотип'); return; }
-  userLogos.push(l); st.logo = l.id; persist();
+  userLogos.push(l); if (st.logos.length < MAXL) st.logos.push(l.id); persist();
   crop = null; close('#shCrop'); renderLogos(); refresh();
   toast('Логотип сохранён');
 };
@@ -407,9 +418,11 @@ function measure(t, bold, pt) { mctx.font = (bold ? '700 ' : '400 ') + '100px "'
 let fontsReady = Promise.all([document.fonts.load('400 20px "WQ Montserrat"'), document.fonts.load('700 20px "WQ Montserrat"')]).catch(() => {});
 async function model() {
   await fontsReady;
-  const l = findLogo(st.logo); const img = await loadImg(l);
-  const m = WQ.layout(st, img ? { w: img.naturalWidth, h: img.naturalHeight } : null, measure);
-  return { m, img, logo: img ? l : null };
+  const ls = st.logos.map(findLogo).filter(Boolean);
+  const imgs0 = await Promise.all(ls.map(loadImg));
+  const logo = ls.filter((l, i) => imgs0[i]), img = imgs0.filter(Boolean);
+  const m = WQ.layout(st, img.map(im => ({ w: im.naturalWidth, h: im.naturalHeight })), measure);
+  return { m, img, logo };
 }
 let rt = null;
 function refreshSoon() { clearTimeout(rt); rt = setTimeout(refresh, 120); }
@@ -468,8 +481,8 @@ function checkNets() {
   return true;
 }
 // Блоб готовится заранее — iOS разрешает «Поделиться» только сразу после нажатия
-async function makePdf() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts(), needJsPdf()]); const la = img ? await logoAsset(logo, img) : null; return WQ.buildPdf(m, { regular: b64(f.regular), bold: b64(f.bold) }, la); }
-async function makeDocx() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts()]); const la = img ? await logoAsset(logo, img) : null; return WQ.buildDocx(m, f, la); }
+async function makePdf() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts(), needJsPdf()]); const la = await Promise.all(img.map((im, i) => logoAsset(logo[i], im))); return WQ.buildPdf(m, { regular: b64(f.regular), bold: b64(f.bold) }, la); }
+async function makeDocx() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts()]); const la = await Promise.all(img.map((im, i) => logoAsset(logo[i], im))); return WQ.buildDocx(m, f, la); }
 let ready = {}, preparing = {};
 const keyOf = kind => JSON.stringify([st, kind]);
 function prepare(kind) {
@@ -515,7 +528,7 @@ let tt; function toast(t) { let el = $('.toast'); if (!el) { el = document.creat
 (async () => {
   renderNets(); renderOrient(); renderLogos(); refresh();
   try { userLogos = await dbAll(); } catch (e) { userLogos = []; }
-  if (st.logo && !findLogo(st.logo)) { st.logo = null; persist(); }
+  st.logos = st.logos.filter(id => findLogo(id)); persist();
   renderLogos(); refresh();
   window.addEventListener('resize', refreshSoon);
 })();

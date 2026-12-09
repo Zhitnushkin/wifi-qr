@@ -1,4 +1,4 @@
-const PREFIX='wifiqr-',V=PREFIX+'v1';
+const PREFIX='wifiqr-',V=PREFIX+'v2';
 const FILES=['./','index.html','layout.js','lib/qrcode.js','lib/jszip.min.js','lib/jspdf.umd.min.js','fonts/Montserrat-Regular.ttf','fonts/Montserrat-Bold.ttf',
  'logos/profilm.png','logos/park.png','logos/bolt.png','logos/reason-square.png','logos/reason-wide.png','logos/reason-light.png','logos/restudio.png','logos/zolotoe-yabloko.png','logos/rendez-vous.png',
  'manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
