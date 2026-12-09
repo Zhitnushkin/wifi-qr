@@ -103,6 +103,16 @@ h2 .sp{flex:1}
 .crow .dot{width:30px;height:30px;border-radius:15px;box-shadow:0 0 0 1px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.4)}
 .crow input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
 .warn{color:var(--bad)}
+.bar .btn.prn{width:58px;min-width:58px;padding:0;flex:none;background:var(--glass2)}
+#printArea{display:none}
+@media print{
+ @page{size:A4 portrait;margin:0}
+ html,body{height:auto;background:#fff!important}
+ body::before{display:none}
+ body>*:not(#printArea){display:none!important}
+ #printArea{display:block!important}
+ #printArea img{display:block;width:210mm;height:297mm;margin:0;page-break-after:avoid;break-after:avoid}
+}
 .tile .num{position:absolute;top:-7px;right:-7px;min-width:26px;height:26px;border-radius:13px;background:linear-gradient(180deg,#c9a066,#9c7338);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid var(--bg)}
 .tile .del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:13px;background:var(--bad);color:#fff;display:none;place-items:center;font-size:18px;line-height:1;border:2px solid var(--bg);font-weight:700}
 .editing .tile .del{display:grid}
@@ -171,10 +181,11 @@ h2 .sp{flex:1}
   <div id="sizes" hidden><h2>Размер логотипов на листе</h2><div class="card" id="sizeList"></div></div>
   <button class="btn wide" id="bRestore" hidden style="margin-top:10px">Вернуть стандартные логотипы</button>
  </main>
- <div class="bar"><div class="in"><button class="btn main" id="bPreview">Просмотр и скачивание</button></div></div>
+ <div class="bar"><div class="in" style="display:flex;gap:10px"><button class="btn main" id="bPreview" style="flex:1">Просмотр и скачивание</button><button class="btn prn" id="bPrint2" aria-label="Печать"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button></div></div>
 </div>
 
 <input type="file" id="file" accept="image/*" hidden>
+<div id="printArea" aria-hidden="true"></div>
 
 <div class="sheet" id="shPrev" hidden><div class="box">
  <h3>Просмотр</h3>
@@ -184,6 +195,7 @@ h2 .sp{flex:1}
  <div class="acts">
   <button class="btn main" id="bPdf">Скачать PDF</button>
   <button class="btn blue" id="bDocx">Скачать Word</button>
+  <button class="btn wide" id="bPrint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Печать</button>
   <button class="btn wide" data-close>Закрыть</button>
  </div>
 </div></div>
@@ -694,6 +706,33 @@ async function openPreview() {
   if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); }
 }
 $('#bPrevThumb').onclick = $('#bPreview').onclick = openPreview;
+
+/* ---------- печать без сохранения ---------- */
+// Лист рисуется картинкой A4 (книжная; альбомный лист поворачивается на бумаге) и отправляется в системное окно печати.
+async function printSheet(btn) {
+  if (!checkNets()) return;
+  if (typeof window.print !== 'function') return toast('Печать здесь недоступна. Скачайте PDF и выберите «Напечатать»');
+  await busy(btn, async () => {
+    const { m, img } = await model();
+    const s = 10; // 10 точек на мм ≈ 254 dpi
+    const src = document.createElement('canvas'); WQ.drawCanvas(src, m, img, s);
+    let cv = src;
+    if (m.L) {
+      cv = document.createElement('canvas'); cv.width = src.height; cv.height = src.width;
+      const c = cv.getContext('2d'); c.translate(cv.width, 0); c.rotate(Math.PI / 2); c.drawImage(src, 0, 0);
+    }
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const area = $('#printArea'); area.innerHTML = '';
+    const im = new Image(); im.alt = '';
+    await new Promise((res, rej) => { im.onload = res; im.onerror = rej; im.src = URL.createObjectURL(blob); });
+    area.appendChild(im);
+    if (im.decode) await im.decode().catch(() => {});
+  });
+  if ($('#printArea img')) window.print();
+}
+$('#bPrint').onclick = function () { printSheet(this); };
+$('#bPrint2').onclick = function () { printSheet(this); };
+window.addEventListener('afterprint', () => { const im = $('#printArea img'); if (im) { URL.revokeObjectURL(im.src); } $('#printArea').innerHTML = ''; });
 
 /* ---------- листы ---------- */
 function open(s) { $(s).hidden = false; }
