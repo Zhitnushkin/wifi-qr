@@ -1,4 +1,4 @@
-const PREFIX='wifiqr-',V=PREFIX+'v4';
+const PREFIX='wifiqr-',V=PREFIX+'v5';
 // Файлы берём мимо HTTP-кэша браузера (GitHub Pages кэширует на 10 минут), иначе в новую версию попадает старая страница.
 const FILES=['./','index.html','layout.js','lib/qrcode.js','lib/jszip.min.js','lib/jspdf.umd.min.js','fonts/Montserrat-Regular.ttf','fonts/Montserrat-Bold.ttf',
  'logos/profilm.png','logos/park.png','logos/bolt.png','logos/reason-square.png','logos/reason-wide.png','logos/reason-light.png','logos/restudio.png','logos/zolotoe-yabloko.png','logos/rendez-vous.png',

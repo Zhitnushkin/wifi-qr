@@ -432,10 +432,10 @@ function renderNets() {
     const x = d.querySelector('.x'); if (x) x.onclick = () => { st.nets.splice(i, 1); persist(); renderNets(); refresh(); };
     box.appendChild(d);
   });
-  $('#bAddNet').hidden = st.nets.length >= 5;
-  $('#netCount').textContent = st.nets.length + ' из 5 на листе';
+  $('#bAddNet').hidden = st.nets.length >= 6;
+  $('#netCount').textContent = st.nets.length + ' из 6 на листе';
 }
-$('#bAddNet').onclick = () => { if (st.nets.length >= 5) return; st.nets.push({ ssid: '', pass: '' }); persist(); renderNets(); refresh(); const ins = document.querySelectorAll('#nets input[data-k=ssid]'); ins[ins.length - 1].focus(); };
+$('#bAddNet').onclick = () => { if (st.nets.length >= 6) return; st.nets.push({ ssid: '', pass: '' }); persist(); renderNets(); refresh(); const ins = document.querySelectorAll('#nets input[data-k=ssid]'); ins[ins.length - 1].focus(); };
 $('#bReset').onclick = () => confirmAsk('Очистить все сети?', 'Имена и пароли будут стёрты. Логотип и ориентация останутся.', 'Очистить', () => { st.nets = [{ ssid: '', pass: '' }]; persist(); renderNets(); refresh(); });
 
 function renderOrient() { document.querySelectorAll('#orient button').forEach(b => b.classList.toggle('on', b.dataset.o === st.orient)); }

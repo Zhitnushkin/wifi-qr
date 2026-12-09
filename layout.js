@@ -8,8 +8,8 @@
   const LH = 1.25;                      // точная высота строки = размер × 1.25
   const COL = { ink: '#1F1F1F', gold: '#A8834A', gray: '#8C8C8C' };
   const GRID = {
-    L: { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2] },
-    P: { 1: [1], 2: [1, 1], 3: [1, 1, 1], 4: [2, 2], 5: [2, 2, 1] }
+    L: { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3] },
+    P: { 1: [1], 2: [1, 1], 3: [1, 1, 1], 4: [2, 2], 5: [2, 2, 1], 6: [2, 2, 2] }
   };
   const SP = { logoAfter: 6, titleAfter: 4, gridBefore: 14, passBefore: 4, qrBefore: 8, rowGap: 16, capBefore: 12 };
   const CAPTION = 'Наведите камеру телефона на QR-код, чтобы подключиться';
@@ -37,7 +37,7 @@
   function layout(st, logos, measure) {
     logos = (logos || []).filter(l => l && l.w && l.h).slice(0, 3);
     const L = st.orient !== 'P';
-    const nets = st.nets.slice(0, 5);
+    const nets = st.nets.slice(0, 6);
     const N = Math.max(1, nets.length);
     const pw = L ? 297 : 210, ph = L ? 210 : 297;
     const mx = 15, my = L ? 12 : 15;
