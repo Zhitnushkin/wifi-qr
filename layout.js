@@ -1,0 +1,278 @@
+/* Wi-Fi QR — движок карточки: раскладка страницы, превью (canvas), PDF (jsPDF), Word (.docx через JSZip).
+   Все размеры в миллиметрах, шрифты в пунктах. Стиль взят из шаблона «шаблон 2.0»:
+   Montserrat, текст #1F1F1F, золотой акцент #A8834A, серые подписи #8C8C8C. */
+(function (g) {
+  'use strict';
+  const PT = 25.4 / 72;                 // мм в одном пункте
+  const ASC = 0.968, DSC = 0.251;       // метрики Montserrat (typo)
+  const LH = 1.25;                      // точная высота строки = размер × 1.25
+  const COL = { ink: '#1F1F1F', gold: '#A8834A', gray: '#8C8C8C' };
+  const GRID = {
+    L: { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2] },
+    P: { 1: [1], 2: [1, 1], 3: [1, 1, 1], 4: [2, 2], 5: [2, 2, 1] }
+  };
+  const SP = { logoAfter: 6, titleAfter: 4, gridBefore: 14, passBefore: 4, qrBefore: 8, rowGap: 16, capBefore: 12 };
+  const CAPTION = 'Наведите камеру телефона на QR-код, чтобы подключиться';
+
+  /* ---------- QR ---------- */
+  function wifiString(n) {
+    const esc = s => String(s).replace(/([\\;,:"])/g, '\\$1');
+    const ssid = esc(n.ssid || '');
+    if (!n.pass) return 'WIFI:T:nopass;S:' + ssid + ';;';
+    return 'WIFI:T:WPA;S:' + ssid + ';P:' + esc(n.pass) + ';;';
+  }
+  function qrMatrix(text) {
+    const q = g.qrcode(0, 'M');
+    const prev = g.qrcode.stringToBytes;
+    g.qrcode.stringToBytes = g.qrcode.stringToBytesFuncs['UTF-8'];
+    try { q.addData(text, 'Byte'); q.make(); } finally { g.qrcode.stringToBytes = prev; }
+    const n = q.getModuleCount(), m = [];
+    for (let r = 0; r < n; r++) { const row = []; for (let c = 0; c < n; c++) row.push(q.isDark(r, c)); m.push(row); }
+    return m;
+  }
+  const QZ = 2; // белая рамка вокруг QR, в модулях (входит в размер картинки)
+
+  /* ---------- раскладка ---------- */
+  // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logo: {w,h} | null; measure(text,bold,pt)->мм
+  function layout(st, logo, measure) {
+    const L = st.orient !== 'P';
+    const nets = st.nets.slice(0, 5);
+    const N = Math.max(1, nets.length);
+    const pw = L ? 297 : 210, ph = L ? 210 : 297;
+    const mx = 15, my = L ? 12 : 15;
+    const cw = pw - 2 * mx, ch = ph - 2 * my;
+    const rows = GRID[L ? 'L' : 'P'][N];
+    const maxCols = Math.max.apply(null, rows);
+    const cellW = cw / maxCols;
+    const small = N >= 4;
+
+    let logoW = 0, logoH = 0;
+    if (logo && logo.w && logo.h) {
+      logoH = (L ? 22 : 26) * (small ? 0.75 : 1) * (N === 3 && !L ? 0.85 : 1);
+      logoW = logoH * logo.w / logo.h;
+      const maxW = L ? 100 : 90;
+      if (logoW > maxW) { logoW = maxW; logoH = logoW * logo.h / logo.w; }
+    }
+    const titlePt = small ? 18 : 20, capPt = 10;
+    const fixed = (logoH ? logoH + SP.logoAfter * PT : 0) + titlePt * LH * PT + (SP.titleAfter + SP.gridBefore + SP.capBefore) * PT +
+      capPt * LH * PT + (rows.length - 1) * SP.rowGap * PT;
+    const availRow = (ch - fixed - 2) / rows.length;
+    const k = 2.2, txt = (SP.passBefore + SP.qrBefore) * PT;
+    const qMax = Math.min(cellW - 10, L ? 80 : 95);
+    let F = (availRow - txt) / (2 * LH * PT + k);
+    let q = k * F;
+    if (q > qMax) { q = qMax; F = (availRow - txt - q) / (2 * LH * PT); }
+    F = Math.min(F, L ? 30 : 40, q / k * 1.25);
+    F = Math.max(10, Math.floor(F * 2) / 2);
+    q = Math.min(q, qMax, availRow - txt - 2 * F * LH * PT);
+    q = Math.floor(q * 10) / 10;
+
+    // строки сетей: подбираем размер, чтобы влезло по ширине ячейки
+    const lines = nets.map(n => {
+      const mk = (label, value, empty) => {
+        const v = value || empty;
+        let fl = Math.round(F * 0.46 * 2) / 2, fv = F;
+        const w = () => measure(label + ': ', false, fl) + measure(v, true, fv);
+        const lim = cellW - 6;
+        let guard = 0;
+        while (w() > lim && fv > 6 && guard++ < 200) { fv -= 0.5; fl = Math.max(5, Math.round(fv * 0.46 * 2) / 2); }
+        return [{ t: label + ': ', pt: fl, bold: false, color: COL.gray }, { t: v, pt: fv, bold: true, color: value ? COL.ink : '#B9B9B9' }];
+      };
+      return { name: mk('Сеть', n.ssid, 'Имя сети'), pass: mk('Пароль', n.pass, 'без пароля'), qr: qrMatrix(wifiString(n)) };
+    });
+    // без пароля — подпись серым обычным шрифтом
+    lines.forEach((l, i) => { if (!nets[i].pass) { l.pass[1].bold = false; l.pass[1].color = COL.gray; } });
+
+    const lineH = F * LH * PT;
+    const cellH = 2 * lineH + txt + q;
+    const H = fixed - (rows.length - 1) * SP.rowGap * PT + rows.length * cellH + (rows.length - 1) * SP.rowGap * PT;
+    let y = my + Math.max(0, (ch - H) / 2);
+    const items = [];
+    if (logoH) { items.push({ type: 'logo', x: (pw - logoW) / 2, y, w: logoW, h: logoH }); y += logoH + SP.logoAfter * PT; }
+    items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: COL.gold }] });
+    y += titlePt * LH * PT + (SP.titleAfter + SP.gridBefore) * PT;
+    let idx = 0;
+    rows.forEach((n, ri) => {
+      const x0 = (pw - n * cellW) / 2;
+      for (let c = 0; c < n; c++, idx++) {
+        const cx = x0 + cellW * (c + 0.5), l = lines[idx];
+        let yy = y;
+        items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.name }); yy += lineH + SP.passBefore * PT;
+        items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.pass }); yy += lineH + SP.qrBefore * PT;
+        items.push({ type: 'qr', x: cx - q / 2, y: yy, size: q, m: l.qr, net: idx });
+      }
+      y += cellH + (ri < rows.length - 1 ? SP.rowGap * PT : 0);
+    });
+    y += SP.capBefore * PT;
+    items.push({ type: 'line', cx: pw / 2, y, h: capPt * LH * PT, runs: [{ t: CAPTION, pt: capPt, bold: false, color: COL.gray }] });
+    return { L, pw, ph, mx, my, rows, cellW, F, q, lineH, titlePt, capPt, logoW, logoH, items, lines, nets };
+  }
+
+  /* ---------- превью на canvas ---------- */
+  const FAM = 'WQ Montserrat';
+  function baseOf(it) { const m = Math.max.apply(null, it.runs.map(r => r.pt)) * PT; return it.y + (it.h - (ASC + DSC) * m) / 2 + ASC * m; }
+  function drawCanvas(cv, model, logoImg, pxPerMm) {
+    const s = pxPerMm;
+    cv.width = Math.round(model.pw * s); cv.height = Math.round(model.ph * s);
+    const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    for (const it of model.items) {
+      if (it.type === 'logo' && logoImg) { c.imageSmoothingQuality = 'high'; c.drawImage(logoImg, it.x * s, it.y * s, it.w * s, it.h * s); }
+      if (it.type === 'qr') {
+        const n = it.m.length, mod = it.size / (n + 2 * QZ);
+        c.fillStyle = '#000';
+        for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (it.m[r][k]) {
+          const x0 = Math.floor((it.x + (k + QZ) * mod) * s), y0 = Math.floor((it.y + (r + QZ) * mod) * s);
+          const x1 = Math.floor((it.x + (k + 1 + QZ) * mod) * s), y1 = Math.floor((it.y + (r + 1 + QZ) * mod) * s);
+          c.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+      }
+      if (it.type === 'line') {
+        const fonts = it.runs.map(r => (r.bold ? '700 ' : '400 ') + (r.pt * PT * s) + 'px "' + FAM + '"');
+        const ws = it.runs.map((r, i) => { c.font = fonts[i]; return c.measureText(r.t).width; });
+        let x = it.cx * s - ws.reduce((a, b) => a + b, 0) / 2;
+        const b = baseOf(it) * s;
+        c.textBaseline = 'alphabetic';
+        it.runs.forEach((r, i) => { c.font = fonts[i]; c.fillStyle = r.color; c.fillText(r.t, x, b); x += ws[i]; });
+      }
+    }
+  }
+
+  /* ---------- PNG картинка QR (для Word) ---------- */
+  function qrPng(m, px) {
+    const n = m.length, tot = n + 2 * QZ, mod = Math.max(4, Math.ceil((px || 1000) / tot));
+    const cv = document.createElement('canvas'); cv.width = cv.height = tot * mod;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (m[r][k]) c.fillRect((k + QZ) * mod, (r + QZ) * mod, mod, mod);
+    return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
+  }
+
+  /* ---------- PDF ---------- */
+  // fonts: {regular: base64, bold: base64}; logo: {dataUrl, fmt:'PNG'|'JPEG'}
+  function buildPdf(model, fonts, logo) {
+    const { jsPDF } = g.jspdf;
+    const doc = new jsPDF({ orientation: model.L ? 'landscape' : 'portrait', unit: 'mm', format: 'a4', compress: true });
+    doc.addFileToVFS('Montserrat-Regular.ttf', fonts.regular); doc.addFont('Montserrat-Regular.ttf', 'Montserrat', 'normal');
+    doc.addFileToVFS('Montserrat-Bold.ttf', fonts.bold); doc.addFont('Montserrat-Bold.ttf', 'Montserrat', 'bold');
+    doc.setProperties({ title: 'Wi-Fi', creator: 'Wi-Fi QR' });
+    for (const it of model.items) {
+      if (it.type === 'logo' && logo) doc.addImage(logo.dataUrl, logo.fmt, it.x, it.y, it.w, it.h, undefined, 'SLOW');
+      if (it.type === 'qr') {
+        const n = it.m.length, mod = it.size / (n + 2 * QZ);
+        doc.setFillColor(0, 0, 0);
+        for (let r = 0; r < n; r++) {
+          let k = 0;
+          while (k < n) {
+            if (!it.m[r][k]) { k++; continue; }
+            let e = k; while (e < n && it.m[r][e]) e++;
+            const ov = r < n - 1 ? 0.03 : 0;
+            doc.rect(it.x + (k + QZ) * mod, it.y + (r + QZ) * mod, (e - k) * mod, mod + ov, 'F');
+            k = e;
+          }
+        }
+      }
+      if (it.type === 'line') {
+        const ws = it.runs.map(r => { doc.setFont('Montserrat', r.bold ? 'bold' : 'normal'); doc.setFontSize(r.pt); return doc.getTextWidth(r.t); });
+        let x = it.cx - ws.reduce((a, b) => a + b, 0) / 2;
+        const b = baseOf(it);
+        it.runs.forEach((r, i) => { doc.setFont('Montserrat', r.bold ? 'bold' : 'normal'); doc.setFontSize(r.pt); doc.setTextColor(r.color); doc.text(r.t, x, b); x += ws[i]; });
+      }
+    }
+    return doc.output('blob');
+  }
+
+  /* ---------- Word (.docx) ---------- */
+  const xe = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const tw = mm => Math.round(mm / 25.4 * 1440);
+  const emu = mm => Math.round(mm * 36000);
+  const FONT_KEYS = { r: '{6E1B8B5A-2C4D-4E8F-9A10-3B5C7D9E1F20}', b: '{A7C3E5F1-9B2D-4C6E-8F01-2D4B6A8C0E13}' };
+  function obfuscate(bytes, guid) {
+    const hex = guid.replace(/[{}-]/g, ''); const key = [];
+    for (let i = 0; i < 16; i++) key.push(parseInt(hex.substr(i * 2, 2), 16));
+    key.reverse();
+    const out = new Uint8Array(bytes); for (let i = 0; i < 32; i++) out[i] ^= key[i % 16];
+    return out;
+  }
+  function rPr(r) {
+    return '<w:rPr><w:rFonts w:ascii="Montserrat" w:hAnsi="Montserrat" w:eastAsia="Montserrat" w:cs="Montserrat"/>' + (r.bold ? '<w:b/><w:bCs/>' : '') +
+      '<w:color w:val="' + r.color.slice(1) + '"/><w:sz w:val="' + Math.round(r.pt * 2) + '"/><w:szCs w:val="' + Math.round(r.pt * 2) + '"/></w:rPr>';
+  }
+  function pText(runs, lineMm, before, after) {
+    return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="' + Math.round(before * 20) + '" w:after="' + Math.round(after * 20) + '" w:line="' + tw(lineMm) + '" w:lineRule="exact"/><w:jc w:val="center"/></w:pPr>' +
+      runs.map(r => '<w:r>' + rPr(r) + '<w:t xml:space="preserve">' + xe(r.t) + '</w:t></w:r>').join('') + '</w:p>';
+  }
+  let picId = 1;
+  function drawing(rid, wMm, hMm, name) {
+    const id = picId++;
+    return '<w:r><w:rPr><w:noProof/><w:sz w:val="2"/></w:rPr><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + emu(wMm) + '" cy="' + emu(hMm) + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/>' +
+      '<wp:docPr id="' + id + '" name="' + xe(name) + '"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:nvPicPr><pic:cNvPr id="' + id + '" name="' + xe(name) + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu(wMm) + '" cy="' + emu(hMm) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
+  }
+  function pImg(rid, wMm, hMm, name, after) {
+    return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="' + Math.round(after * 20) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' + drawing(rid, wMm, hMm, name) + '</w:p>';
+  }
+  // fontsBytes: {regular: Uint8Array, bold: Uint8Array}; logo: {bytes, ext:'png'|'jpeg'} | null
+  async function buildDocx(model, fontsBytes, logo) {
+    picId = 1;
+    const zip = new g.JSZip();
+    const rels = [], media = [];
+    let rn = 10;
+    const addImg = (bytes, ext) => { const rid = 'rId' + (rn++); const fn = 'image' + (media.length + 1) + '.' + ext; media.push({ fn, bytes }); rels.push('<Relationship Id="' + rid + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/' + fn + '"/>'); return rid; };
+    let body = '';
+    const it = model.items;
+    // отступ сверху, чтобы содержимое стояло по центру листа (как в превью и PDF)
+    const top = Math.max(0, it[0].y - model.my);
+    if (top > 0.3) body += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="' + tw(top) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    let i = 0;
+    if (it[i].type === 'logo') { const rid = addImg(logo.bytes, logo.ext); body += pImg(rid, it[i].w, it[i].h, 'Логотип', SP.logoAfter); i++; }
+    body += pText(it[i].runs, it[i].h, 0, SP.titleAfter); i++;
+    // таблицы по строкам сетки
+    const qrItems = it.filter(x => x.type === 'qr');
+    let idx = 0;
+    for (let ri = 0; ri < model.rows.length; ri++) {
+      const n = model.rows[ri];
+      const before = ri === 0 ? SP.gridBefore : SP.rowGap;
+      body += '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="' + Math.round(before * 20) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+      const cwTw = tw(model.cellW);
+      body += '<w:tbl><w:tblPr><w:tblW w:w="' + cwTw * n + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>' +
+        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>';
+      for (let c = 0; c < n; c++) body += '<w:gridCol w:w="' + cwTw + '"/>';
+      body += '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>';
+      for (let c = 0; c < n; c++, idx++) {
+        const l = model.lines[idx], qi = qrItems[idx];
+        const png = new Uint8Array(await (await qrPng(l.qr, 1200)).arrayBuffer());
+        const rid = addImg(png, 'png');
+        body += '<w:tc><w:tcPr><w:tcW w:w="' + cwTw + '" w:type="dxa"/></w:tcPr>' +
+          pText(l.name, model.lineH, 0, 0) + pText(l.pass, model.lineH, SP.passBefore, 0) +
+          '<w:p><w:pPr><w:spacing w:before="' + SP.qrBefore * 20 + '" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' + drawing(rid, qi.size, qi.size, 'QR ' + (idx + 1)) + '</w:p></w:tc>';
+      }
+      body += '</w:tr></w:tbl>';
+    }
+    const cap = it[it.length - 1];
+    body += pText(cap.runs, cap.h, SP.capBefore, 0);
+    const L = model.L;
+    const sect = '<w:sectPr><w:pgSz w:w="' + (L ? 16838 : 11906) + '" w:h="' + (L ? 11906 : 16838) + '"' + (L ? ' w:orient="landscape"' : '') + '/>' +
+      '<w:pgMar w:top="' + tw(model.my) + '" w:right="' + tw(model.mx) + '" w:bottom="' + tw(model.my) + '" w:left="' + tw(model.mx) + '" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>';
+    const docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>' + body + sect + '</w:body></w:document>';
+
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/><Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+    const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+    zip.file('docProps/core.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Wi-Fi</dc:title><dc:creator>Wi-Fi QR</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">' + now + '</dcterms:created></cp:coreProperties>');
+    zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/fontTable" Target="fontTable.xml"/>' + rels.join('') + '</Relationships>');
+    zip.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Montserrat" w:hAnsi="Montserrat" w:eastAsia="Montserrat" w:cs="Montserrat"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="ru-RU"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style><w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>');
+    zip.file('word/settings.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:embedTrueTypeFonts/><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>');
+    zip.file('word/fontTable.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:fonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:font w:name="Montserrat"><w:charset w:val="00"/><w:family w:val="auto"/><w:pitch w:val="variable"/><w:embedRegular r:id="rId1" w:fontKey="' + FONT_KEYS.r + '"/><w:embedBold r:id="rId2" w:fontKey="' + FONT_KEYS.b + '"/></w:font></w:fonts>');
+    zip.file('word/_rels/fontTable.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/font1.odttf"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/font2.odttf"/></Relationships>');
+    zip.file('word/fonts/font1.odttf', obfuscate(fontsBytes.regular, FONT_KEYS.r));
+    zip.file('word/fonts/font2.odttf', obfuscate(fontsBytes.bold, FONT_KEYS.b));
+    zip.file('word/document.xml', docXml);
+    media.forEach(m => zip.file('word/media/' + m.fn, m.bytes));
+    return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  }
+
+  g.WQ = { layout, drawCanvas, buildPdf, buildDocx, wifiString, qrMatrix, FAM, PT };
+})(window);

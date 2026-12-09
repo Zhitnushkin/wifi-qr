@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wi-Fi QR">
+<meta name="theme-color" content="#eef0f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#05060a" media="(prefers-color-scheme: dark)">
+<title>Wi-Fi QR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* VOICE: просто и быстро — ввёл сеть, выбрал логотип, получил карточку для печати
+   IDEA: карманный генератор табличек Wi-Fi с QR-кодом по шаблону «шаблон 2.0»
+   PICTURE: живая миниатюра листа сверху, ниже сети, ориентация, логотипы, внизу кнопка «Просмотр и скачивание»
+   COLOUR and TYPE: Liquid Glass — стеклянные панели на цветной подложке, золотой акцент карточки #A8834A, системный шрифт iOS
+   LAYOUT: одна колонка на телефон, до 560px по центру на компьютере */
+@font-face{font-family:"WQ Montserrat";font-weight:400;src:url(fonts/Montserrat-Regular.ttf) format("truetype")}
+@font-face{font-family:"WQ Montserrat";font-weight:700;src:url(fonts/Montserrat-Bold.ttf) format("truetype")}
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9edf3,#04050a);--ink:light-dark(#0d0f14,#f5f6f8);--mute:light-dark(#5d6370,#9aa0ab);
+ --glass:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.075));--glass2:light-dark(rgba(255,255,255,.76),rgba(36,38,46,.66));
+ --stroke:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.16));--line:light-dark(rgba(20,24,40,.09),rgba(255,255,255,.09));
+ --hi:light-dark(rgba(255,255,255,.95),rgba(255,255,255,.22));--sh:light-dark(0 10px 30px rgba(30,40,70,.12),0 10px 30px rgba(0,0,0,.45));
+ --acc:light-dark(#9a733a,#d9b072);--bad:#e0453a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;inset:-10%;z-index:-1;pointer-events:none;
+ background:radial-gradient(40% 32% at 10% 6%,light-dark(rgba(232,180,100,.6),rgba(200,150,70,.36)),transparent 70%),
+  radial-gradient(42% 34% at 94% 20%,light-dark(rgba(80,150,255,.45),rgba(50,120,255,.30)),transparent 70%),
+  radial-gradient(50% 40% at 25% 72%,light-dark(rgba(60,210,170,.32),rgba(30,190,150,.16)),transparent 70%),
+  radial-gradient(45% 35% at 88% 96%,light-dark(rgba(190,120,255,.30),rgba(150,80,230,.22)),transparent 70%)}
+button{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{max-width:560px;margin:0 auto;min-height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.gl,header,.card,.btn,.pill,.ib,.seg,.sheet .box,.toast,.tile{-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+header{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:5;margin:8px 10px 0;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 18px;border:1px solid var(--stroke);border-radius:26px;background:var(--glass2);box-shadow:var(--sh),inset 0 1px 0 var(--hi)}
+header h1{flex:1;margin:0;font-size:18px;font-weight:650;letter-spacing:-.2px;display:flex;align-items:center;gap:8px}
+header h1 svg{width:22px;height:22px;color:var(--acc)}
+main{padding:12px 14px 130px}
+h2{font-size:13px;font-weight:600;color:var(--mute);margin:20px 8px 8px;text-transform:uppercase;letter-spacing:.4px;display:flex;align-items:center;gap:8px}
+h2 .sp{flex:1}
+.card{background:var(--glass);border:1px solid var(--stroke);border-radius:24px;box-shadow:var(--sh),inset 0 1px 0 var(--hi)}
+.ib{width:42px;height:42px;border-radius:21px;border:1px solid var(--stroke);background:var(--glass);box-shadow:inset 0 1px 0 var(--hi);display:grid;place-items:center;cursor:pointer;flex:none;font-size:20px;color:var(--ink);padding:0}
+.ib svg{width:20px;height:20px}
+.ib:active,.btn:active,.pill:active,.tile:active,.seg button:active{transform:scale(.96)}
+.prev{padding:12px;display:block;width:100%;cursor:pointer;border-radius:24px}
+.prev canvas{display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);background:#fff}
+.prev .hint{font-size:13px;color:var(--mute);text-align:center;margin-top:8px}
+.net{padding:4px 16px;margin-bottom:10px;position:relative}
+.net .hd{display:flex;align-items:center;gap:8px;padding:10px 0 2px;font-size:13px;color:var(--mute);font-weight:600}
+.net .hd span{flex:1}
+.net .x{border:0;background:none;color:var(--bad);font-size:14px;cursor:pointer;padding:6px 0 6px 10px}
+.row{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row label{flex:none;width:76px;font-size:16px;color:var(--mute)}
+.row input{flex:1;border:0;background:none;font-size:18px;color:var(--ink);padding:13px 0;width:100%;font-weight:600}
+.row input::placeholder{color:var(--mute);font-weight:400;opacity:.7}
+.row input:focus-visible{outline:none}
+.row:focus-within{border-bottom-color:var(--acc)}
+.btn{min-height:48px;border-radius:999px;border:1px solid var(--stroke);background:var(--glass);box-shadow:inset 0 1px 0 var(--hi);font-size:16px;cursor:pointer;padding:10px 18px;transition:transform .12s;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.wide{width:100%}
+.btn.main{background:linear-gradient(180deg,#c9a066,#9c7338);color:#fff;border-color:rgba(255,230,190,.55);font-weight:600;box-shadow:0 10px 28px rgba(156,115,56,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.blue{background:linear-gradient(180deg,rgba(110,170,255,.95),rgba(45,115,235,.95));color:#fff;border-color:rgba(190,215,255,.5);font-weight:600;box-shadow:0 10px 28px rgba(45,115,235,.32),inset 0 1px 0 rgba(255,255,255,.5)}
+.btn.danger{color:var(--bad)}
+.btn:disabled{opacity:.4}
+.seg{display:flex;background:var(--glass);border:1px solid var(--stroke);border-radius:999px;padding:4px;box-shadow:var(--sh),inset 0 1px 0 var(--hi)}
+.seg button{flex:1;border:1px solid transparent;background:none;border-radius:999px;min-height:42px;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--mute)}
+.seg button.on{background:var(--glass2);color:var(--ink);font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.15),inset 0 1px 0 var(--hi);border-color:var(--stroke)}
+.seg svg{width:18px;height:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--glass);font-size:14px;font-weight:600;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--ink)}
+.pill.on{color:var(--bad);border-color:rgba(224,69,58,.45)}
+.logos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{position:relative;border:1.5px solid var(--stroke);background:var(--glass);border-radius:18px;padding:8px 6px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:inset 0 1px 0 var(--hi);transition:transform .12s}
+.tile .im{width:100%;aspect-ratio:1.5;border-radius:10px;background:#fff;display:grid;place-items:center;overflow:hidden}
+.tile .im img{max-width:88%;max-height:84%;object-fit:contain}
+.tile .im.none{background:none;border:1.5px dashed var(--line);color:var(--mute);font-size:13px}
+.tile .im.add{background:none;border:1.5px dashed var(--acc);color:var(--acc);font-size:30px;font-weight:300}
+.tile .nm{font-size:12px;line-height:1.2;text-align:center;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%}
+.tile.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent),inset 0 1px 0 var(--hi)}
+.tile.on .nm{color:var(--ink);font-weight:600}
+.tile .del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:13px;background:var(--bad);color:#fff;display:none;place-items:center;font-size:18px;line-height:1;border:2px solid var(--bg);font-weight:700}
+.editing .tile .del{display:grid}
+.editing .tile{animation:wig .32s ease-in-out infinite alternate}
+@keyframes wig{from{transform:rotate(-1deg)}to{transform:rotate(1deg)}}
+@media (prefers-reduced-motion:reduce){.editing .tile{animation:none}}
+.muted{color:var(--mute)}.small{font-size:13px}
+.note{font-size:13px;color:var(--mute);margin:8px 8px 0;line-height:1.35}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+.bar .in{max-width:532px;margin:0 auto}
+.bar .btn{width:100%;min-height:58px;font-size:19px}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.32);display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{background:var(--glass2);border:1px solid var(--stroke);border-bottom:0;border-radius:32px 32px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.3),inset 0 1px 0 var(--hi);width:100%;max-width:560px;max-height:94vh;overflow:auto;padding:18px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet .box::before{content:"";display:block;width:38px;height:5px;border-radius:3px;background:var(--mute);opacity:.45;margin:-6px auto 12px}
+.sheet h3{margin:0 0 12px;font-size:19px;text-align:center}
+.sheet .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.sheet .acts .wide{grid-column:1/-1}
+@media (prefers-reduced-motion:no-preference){.sheet .box{animation:up .2s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.6}}}
+.big{background:#fff;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.25);display:block;margin:0 auto;max-width:100%;height:auto;max-height:62vh}
+.zoomwrap{overflow:auto;-webkit-overflow-scrolling:touch;border-radius:10px;max-height:64vh}
+.zoomwrap.z .big{max-width:none;max-height:none;width:220%}
+.field{display:block;margin:12px 0 0}.field span{display:block;font-size:13px;color:var(--mute);margin:0 0 5px 6px}
+.field input{width:100%;font-size:17px;padding:13px 16px;border-radius:16px;border:1px solid var(--stroke);background:var(--glass);color:var(--ink)}
+.crop{position:relative;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:6px;overflow:hidden}
+.crop img{display:block;width:100%;height:100%;pointer-events:none}
+.crop .r{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.4) inset;cursor:move}
+.crop .h{position:absolute;width:30px;height:30px;margin:-15px;display:grid;place-items:center;touch-action:none}
+.crop .h::after{content:"";width:16px;height:16px;border-radius:8px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.toggle{display:flex;align-items:center;gap:10px;margin:12px 4px 0;font-size:15px;cursor:pointer}
+.toggle input{width:22px;height:22px;accent-color:#9c7338}
+.toast{position:fixed;left:50%;width:max-content;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--glass2);border:1px solid var(--stroke);border-radius:999px;padding:10px 18px;box-shadow:var(--sh),inset 0 1px 0 var(--hi);z-index:40;font-size:15px;max-width:90vw;text-align:center}
+.spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1.2" fill="currentColor" stroke="none"/></svg>Wi-Fi QR</h1>
+  <button class="ib" id="bReset" aria-label="Очистить сети" title="Очистить сети"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
+ </header>
+ <main>
+  <button class="card prev" id="bPrevThumb" aria-label="Открыть просмотр"><canvas id="thumb"></canvas><div class="hint">Так будет выглядеть лист. Нажмите, чтобы открыть крупно</div></button>
+
+  <h2>Сети <span class="sp"></span><span id="netCount" class="small" style="text-transform:none;letter-spacing:0"></span></h2>
+  <div id="nets"></div>
+  <button class="btn wide" id="bAddNet">+ Добавить сеть</button>
+
+  <h2>Ориентация листа</h2>
+  <div class="seg" id="orient">
+   <button data-o="L"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/></svg>Альбомная</button>
+   <button data-o="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="2"/></svg>Книжная</button>
+  </div>
+
+  <h2>Логотип <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></h2>
+  <div class="logos" id="logos"></div>
+  <p class="note" id="logoNote">Новый логотип можно сфотографировать или выбрать из «Фото» и «Файлов». Он сохранится в приложении.</p>
+  <button class="btn wide" id="bRestore" hidden style="margin-top:10px">Вернуть стандартные логотипы</button>
+ </main>
+ <div class="bar"><div class="in"><button class="btn main" id="bPreview">Просмотр и скачивание</button></div></div>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<div class="sheet" id="shPrev" hidden><div class="box">
+ <h3>Просмотр</h3>
+ <div class="zoomwrap" id="zw"><canvas class="big" id="bigc"></canvas></div>
+ <p class="note" style="text-align:center;margin:8px 0 0">Нажмите на лист, чтобы увеличить</p>
+ <div class="acts">
+  <button class="btn main" id="bPdf">Скачать PDF</button>
+  <button class="btn blue" id="bDocx">Скачать Word</button>
+  <button class="btn wide" data-close>Закрыть</button>
+ </div>
+</div></div>
+
+<div class="sheet" id="shCrop" hidden><div class="box">
+ <h3>Новый логотип</h3>
+ <div class="crop" id="crop"><img id="cropImg" alt=""><div class="r" id="cropR"><div class="h" data-h="nw" style="left:0;top:0"></div><div class="h" data-h="ne" style="left:100%;top:0"></div><div class="h" data-h="sw" style="left:0;top:100%"></div><div class="h" data-h="se" style="left:100%;top:100%"></div></div></div>
+ <p class="note" style="text-align:center">Потяните за уголки, чтобы обрезать лишнее</p>
+ <label class="toggle"><input type="checkbox" id="cropWhite"> Сделать белый фон прозрачным</label>
+ <label class="field"><span>Название</span><input id="logoName" placeholder="Например, Profilm" autocomplete="off"></label>
+ <div class="acts">
+  <button class="btn" data-close>Отмена</button>
+  <button class="btn main" id="bSaveLogo">Сохранить</button>
+ </div>
+</div></div>
+
+<div class="sheet" id="shConfirm" hidden><div class="box">
+ <h3 id="cfTitle"></h3>
+ <p class="note" id="cfText" style="text-align:center;margin:0 0 4px"></p>
+ <div class="acts">
+  <button class="btn" data-close>Отмена</button>
+  <button class="btn danger" id="cfOk">Удалить</button>
+ </div>
+</div></div>
+
+<script src="lib/qrcode.js"></script>
+<script src="lib/jszip.min.js"></script>
+<script src="layout.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const K = { state: 'wifiqr.state.v1', hidden: 'wifiqr.hiddenLogos.v1' };
+const BUILTIN = [
+  ['profilm', 'Profilm'], ['park', 'Park'], ['bolt', 'Bolt Production'], ['reason-square', 'Reason Pictures'],
+  ['reason-wide', 'Reason широкий'], ['reason-light', 'Reason светлый'], ['restudio', 'RE:STUDIO'],
+  ['zolotoe-yabloko', 'Золотое Яблоко'], ['rendez-vous', 'Rendez-Vous']
+].map(([id, name]) => ({ id: 'b:' + id, name, src: 'logos/' + id + '.png', builtin: true }));
+
+/* ---------- хранение ---------- */
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+let st = load(K.state, null) || { nets: [{ ssid: '', pass: '' }], orient: 'L', logo: null };
+if (!Array.isArray(st.nets) || !st.nets.length) st.nets = [{ ssid: '', pass: '' }];
+let hidden = load(K.hidden, []);
+const persist = () => save(K.state, st);
+
+const DB = { name: 'wifiqr-db', store: 'logos' };
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB.name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(DB.store, { keyPath: 'id' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function dbAll() { const d = await idb(); return new Promise((res, rej) => { const q = d.transaction(DB.store).objectStore(DB.store).getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); }); }
+async function dbPut(v) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction(DB.store, 'readwrite'); t.objectStore(DB.store).put(v); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function dbDel(id) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction(DB.store, 'readwrite'); t.objectStore(DB.store).delete(id); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------- логотипы ---------- */
+let userLogos = []; // {id,name,blob,w,h,created,url}
+const imgCache = new Map();
+function logoList() { return userLogos.slice().sort((a, b) => b.created - a.created).concat(BUILTIN.filter(b => !hidden.includes(b.id))); }
+function findLogo(id) { return logoList().find(l => l.id === id) || null; }
+function urlOf(l) { if (l.builtin) return l.src; if (!l.url) l.url = URL.createObjectURL(l.blob); return l.url; }
+function loadImg(l) {
+  if (!l) return Promise.resolve(null);
+  if (imgCache.has(l.id)) return imgCache.get(l.id);
+  const p = new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = urlOf(l); });
+  imgCache.set(l.id, p); return p;
+}
+let editing = false;
+function renderLogos() {
+  const box = $('#logos'); box.innerHTML = '';
+  box.classList.toggle('editing', editing);
+  const mk = (cls, inner, name, on, click) => {
+    const b = document.createElement('button'); b.className = 'tile' + (on ? ' on' : ''); b.innerHTML = '<div class="im ' + cls + '">' + inner + '</div><div class="nm"></div>';
+    b.querySelector('.nm').textContent = name; b.onclick = click; box.appendChild(b); return b;
+  };
+  if (!editing) mk('none', '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M6 18 18 6"/></svg>', 'Без логотипа', !st.logo, () => { st.logo = null; persist(); renderLogos(); refresh(); });
+  for (const l of logoList()) {
+    const t = mk('', '', l.name, st.logo === l.id && !editing, () => {
+      if (editing) return askDelete(l);
+      st.logo = l.id; persist(); renderLogos(); refresh();
+    });
+    const im = new Image(); im.alt = l.name; im.src = urlOf(l); im.decoding = 'async'; t.querySelector('.im').appendChild(im);
+    const d = document.createElement('span'); d.className = 'del'; d.textContent = '−'; d.setAttribute('aria-hidden', 'true'); t.appendChild(d);
+    t.setAttribute('aria-label', editing ? 'Удалить ' + l.name : l.name);
+  }
+  if (!editing) mk('add', '+', 'Добавить', false, () => $('#file').click());
+  $('#bEditLogos').textContent = editing ? 'Готово' : 'Изменить';
+  $('#bEditLogos').classList.toggle('on', editing);
+  $('#bRestore').hidden = !hidden.length;
+  $('#logoNote').textContent = editing ? 'Нажмите на логотип, чтобы удалить его.' : 'Новый логотип можно сфотографировать или выбрать из «Фото» и «Файлов». Он сохранится в приложении.';
+}
+$('#bEditLogos').onclick = () => { editing = !editing; renderLogos(); };
+$('#bRestore').onclick = () => { hidden = []; save(K.hidden, hidden); renderLogos(); toast('Стандартные логотипы возвращены'); };
+
+let pendingAct = null;
+function confirmAsk(title, text, okLabel, act) {
+  pendingAct = act; $('#cfTitle').textContent = title; $('#cfText').textContent = text; $('#cfOk').textContent = okLabel; open('#shConfirm');
+}
+$('#cfOk').onclick = async () => { const a = pendingAct; pendingAct = null; close('#shConfirm'); if (a) await a(); };
+function askDelete(l) {
+  confirmAsk('Удалить «' + l.name + '»?', l.builtin ? 'Его можно будет вернуть кнопкой «Вернуть стандартные логотипы».' : 'Этот логотип будет удалён из приложения.', 'Удалить', () => deleteLogo(l));
+}
+async function deleteLogo(l) {
+  if (l.builtin) { hidden.push(l.id); save(K.hidden, hidden); }
+  else { await dbDel(l.id).catch(() => {}); userLogos = userLogos.filter(x => x.id !== l.id); if (l.url) URL.revokeObjectURL(l.url); }
+  imgCache.delete(l.id);
+  if (st.logo === l.id) { st.logo = null; persist(); refresh(); }
+  renderLogos();
+  if (!logoList().length) { editing = false; renderLogos(); }
+};
+
+/* ---------- добавление логотипа из фото ---------- */
+let crop = null; // {img, w, h, x0,y0,x1,y1 (0..1)}
+$('#file').onchange = async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const im = new Image();
+  im.onload = () => startCrop(im, url);
+  im.onerror = () => { URL.revokeObjectURL(url); toast('Не получилось открыть это изображение'); };
+  im.src = url;
+};
+function startCrop(im, url) {
+  // уменьшаем до 2000px, чтобы не держать огромные фото
+  const sc = Math.min(1, 2000 / Math.max(im.naturalWidth, im.naturalHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * sc); cv.height = Math.round(im.naturalHeight * sc);
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
+  URL.revokeObjectURL(url);
+  const box = autoTrim(cv);
+  crop = { cv, w: cv.width, h: cv.height, ...box };
+  $('#cropImg').src = cv.toDataURL('image/png');
+  $('#logoName').value = '';
+  $('#cropWhite').checked = false;
+  open('#shCrop');
+  requestAnimationFrame(sizeCrop);
+}
+function autoTrim(cv) {
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, d = c.getImageData(0, 0, W, H).data;
+  const at = (x, y) => (y * W + x) * 4;
+  const bg = [d[0], d[1], d[2], d[3]];
+  const diff = i => d[i + 3] < 20 && bg[3] < 20 ? 0 : Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2]) + Math.abs(d[i + 3] - bg[3]);
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  const step = Math.max(1, Math.floor(Math.max(W, H) / 600));
+  for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) if (diff(at(x, y)) > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return { x0: 0, y0: 0, x1: 1, y1: 1 };
+  const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.04);
+  x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W, x1 + pad + step); y1 = Math.min(H, y1 + pad + step);
+  if ((x1 - x0) * (y1 - y0) > W * H * 0.97) return { x0: 0, y0: 0, x1: 1, y1: 1 };
+  return { x0: x0 / W, y0: y0 / H, x1: x1 / W, y1: y1 / H };
+}
+function sizeCrop() {
+  if (!crop) return;
+  const el = $('#crop'), maxW = el.parentElement.clientWidth, maxH = window.innerHeight * 0.45;
+  const s = Math.min(maxW / crop.w, maxH / crop.h);
+  el.style.width = Math.round(crop.w * s) + 'px'; el.style.height = Math.round(crop.h * s) + 'px';
+  drawCropRect();
+}
+function drawCropRect() {
+  const r = $('#cropR');
+  r.style.left = crop.x0 * 100 + '%'; r.style.top = crop.y0 * 100 + '%';
+  r.style.width = (crop.x1 - crop.x0) * 100 + '%'; r.style.height = (crop.y1 - crop.y0) * 100 + '%';
+}
+(function cropDrag() {
+  const el = $('#crop'); let drag = null;
+  el.addEventListener('pointerdown', e => {
+    if (!crop) return;
+    const h = e.target.closest('.h'), inR = e.target.closest('.r');
+    if (!h && !inR) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    const b = el.getBoundingClientRect();
+    drag = { h: h ? h.dataset.h : 'move', sx: e.clientX, sy: e.clientY, b, c: { x0: crop.x0, y0: crop.y0, x1: crop.x1, y1: crop.y1 } };
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.sx) / drag.b.width, dy = (e.clientY - drag.sy) / drag.b.height, c = drag.c, m = 0.04;
+    const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    if (drag.h === 'move') {
+      const w = c.x1 - c.x0, h = c.y1 - c.y0;
+      crop.x0 = cl(c.x0 + dx, 0, 1 - w); crop.y0 = cl(c.y0 + dy, 0, 1 - h); crop.x1 = crop.x0 + w; crop.y1 = crop.y0 + h;
+    } else {
+      if (drag.h.includes('w')) crop.x0 = cl(c.x0 + dx, 0, crop.x1 - m);
+      if (drag.h.includes('e')) crop.x1 = cl(c.x1 + dx, crop.x0 + m, 1);
+      if (drag.h.includes('n')) crop.y0 = cl(c.y0 + dy, 0, crop.y1 - m);
+      if (drag.h.includes('s')) crop.y1 = cl(c.y1 + dy, crop.y0 + m, 1);
+    }
+    drawCropRect();
+  });
+  const end = () => { drag = null; };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+})();
+window.addEventListener('resize', () => { if (!$('#shCrop').hidden) sizeCrop(); });
+$('#bSaveLogo').onclick = async () => {
+  if (!crop) return;
+  const sx = Math.round(crop.x0 * crop.w), sy = Math.round(crop.y0 * crop.h), sw = Math.max(1, Math.round((crop.x1 - crop.x0) * crop.w)), sh = Math.max(1, Math.round((crop.y1 - crop.y0) * crop.h));
+  const sc = Math.min(1, 1200 / Math.max(sw, sh));
+  const cv = document.createElement('canvas'); cv.width = Math.round(sw * sc); cv.height = Math.round(sh * sc);
+  const c = cv.getContext('2d'); c.imageSmoothingQuality = 'high';
+  c.drawImage(crop.cv, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+  const id = c.getImageData(0, 0, cv.width, cv.height), d = id.data;
+  let alpha = false;
+  if ($('#cropWhite').checked) {
+    for (let i = 0; i < d.length; i += 4) {
+      const mn = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (mn > 235) d[i + 3] = 0; else if (mn > 200) d[i + 3] = Math.round(d[i + 3] * (235 - mn) / 35);
+    }
+    c.putImageData(id, 0, 0);
+  }
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { alpha = true; break; }
+  const blob = await new Promise(r => alpha ? cv.toBlob(r, 'image/png') : cv.toBlob(r, 'image/jpeg', 0.92));
+  const n = userLogos.length + 1;
+  const l = { id: 'u:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: $('#logoName').value.trim() || 'Мой логотип ' + n, blob, w: cv.width, h: cv.height, created: Date.now() };
+  try { await dbPut(l); } catch (e) { toast('Не удалось сохранить логотип'); return; }
+  userLogos.push(l); st.logo = l.id; persist();
+  crop = null; close('#shCrop'); renderLogos(); refresh();
+  toast('Логотип сохранён');
+};
+
+/* ---------- сети ---------- */
+function renderNets() {
+  const box = $('#nets'); box.innerHTML = '';
+  st.nets.forEach((n, i) => {
+    const d = document.createElement('div'); d.className = 'card net';
+    d.innerHTML = '<div class="hd"><span></span>' + (st.nets.length > 1 ? '<button class="x">Удалить</button>' : '') + '</div>' +
+      '<div class="row"><label>Сеть</label><input data-k="ssid" placeholder="Имя сети" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>' +
+      '<div class="row"><label>Пароль</label><input data-k="pass" placeholder="Пароль" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>';
+    d.querySelector('.hd span').textContent = st.nets.length > 1 ? 'Сеть ' + (i + 1) : 'Wi-Fi сеть';
+    d.querySelectorAll('input').forEach(inp => {
+      inp.value = n[inp.dataset.k] || '';
+      inp.oninput = () => { n[inp.dataset.k] = inp.value; persist(); refreshSoon(); };
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const all = [...document.querySelectorAll('#nets input')]; const nx = all[all.indexOf(inp) + 1]; nx ? nx.focus() : inp.blur(); } };
+    });
+    const x = d.querySelector('.x'); if (x) x.onclick = () => { st.nets.splice(i, 1); persist(); renderNets(); refresh(); };
+    box.appendChild(d);
+  });
+  $('#bAddNet').hidden = st.nets.length >= 5;
+  $('#netCount').textContent = st.nets.length + ' из 5 на листе';
+}
+$('#bAddNet').onclick = () => { if (st.nets.length >= 5) return; st.nets.push({ ssid: '', pass: '' }); persist(); renderNets(); refresh(); const ins = document.querySelectorAll('#nets input[data-k=ssid]'); ins[ins.length - 1].focus(); };
+$('#bReset').onclick = () => confirmAsk('Очистить все сети?', 'Имена и пароли будут стёрты. Логотип и ориентация останутся.', 'Очистить', () => { st.nets = [{ ssid: '', pass: '' }]; persist(); renderNets(); refresh(); });
+
+function renderOrient() { document.querySelectorAll('#orient button').forEach(b => b.classList.toggle('on', b.dataset.o === st.orient)); }
+document.querySelectorAll('#orient button').forEach(b => b.onclick = () => { st.orient = b.dataset.o; persist(); renderOrient(); refresh(); });
+
+/* ---------- раскладка и превью ---------- */
+const mctx = document.createElement('canvas').getContext('2d');
+function measure(t, bold, pt) { mctx.font = (bold ? '700 ' : '400 ') + '100px "' + WQ.FAM + '"'; return mctx.measureText(t).width / 100 * pt * WQ.PT; }
+let fontsReady = Promise.all([document.fonts.load('400 20px "WQ Montserrat"'), document.fonts.load('700 20px "WQ Montserrat"')]).catch(() => {});
+async function model() {
+  await fontsReady;
+  const l = findLogo(st.logo); const img = await loadImg(l);
+  const m = WQ.layout(st, img ? { w: img.naturalWidth, h: img.naturalHeight } : null, measure);
+  return { m, img, logo: img ? l : null };
+}
+let rt = null;
+function refreshSoon() { clearTimeout(rt); rt = setTimeout(refresh, 120); }
+async function refresh() {
+  const { m, img } = await model();
+  const c = $('#thumb'); const w = c.clientWidth || 500;
+  WQ.drawCanvas(c, m, img, Math.min(6, w * (devicePixelRatio || 2) / m.pw));
+  if (!$('#shPrev').hidden) drawBig(m, img);
+}
+function drawBig(m, img) { WQ.drawCanvas($('#bigc'), m, img, 7); }
+$('#bigc').onclick = () => $('#zw').classList.toggle('z');
+
+/* ---------- скачивание ---------- */
+const fontBytes = {};
+async function getFonts() {
+  if (!fontBytes.regular) {
+    const [r, b] = await Promise.all(['fonts/Montserrat-Regular.ttf', 'fonts/Montserrat-Bold.ttf'].map(u => fetch(u).then(x => x.arrayBuffer())));
+    fontBytes.regular = new Uint8Array(r); fontBytes.bold = new Uint8Array(b);
+  }
+  return fontBytes;
+}
+const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+let jspdfP = null;
+function needJsPdf() { return jspdfP || (jspdfP = new Promise((res, rej) => { if (window.jspdf) return res(); const s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = res; s.onerror = () => { jspdfP = null; rej(new Error('jspdf')); }; document.head.appendChild(s); })); }
+async function logoAsset(l, img) {
+  // всегда перекодируем через canvas: PNG если есть прозрачность, иначе JPEG
+  const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+  let alpha = false; const d = c.getImageData(0, 0, cv.width, cv.height).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) { alpha = true; break; }
+  const type = alpha ? 'image/png' : 'image/jpeg';
+  const blob = await new Promise(r => cv.toBlob(r, type, 0.93));
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  return { bytes, ext: alpha ? 'png' : 'jpeg', fmt: alpha ? 'PNG' : 'JPEG', dataUrl: 'data:' + type + ';base64,' + b64(bytes) };
+}
+function fileName(ext) {
+  const names = st.nets.map(n => (n.ssid || '').trim()).filter(Boolean);
+  let base = 'Wi-Fi' + (names.length ? ' — ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' и др.' : '') : '');
+  base = base.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80).trim();
+  return base + '.' + ext;
+}
+async function deliver(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; if (e && e.name === 'NotAllowedError') throw e; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+}
+async function busy(btn, fn) {
+  if (btn.disabled) return; const t = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="spin"></span>Готовлю…';
+  try { await fn(); } catch (e) { console.error(e); toast('Не получилось: ' + (e && e.message || e)); } finally { btn.disabled = false; btn.innerHTML = t; }
+}
+function checkNets() {
+  if (st.nets.some(n => !(n.ssid || '').trim())) { toast('Впишите имя каждой сети'); return false; }
+  return true;
+}
+// Блоб готовится заранее — iOS разрешает «Поделиться» только сразу после нажатия
+async function makePdf() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts(), needJsPdf()]); const la = img ? await logoAsset(logo, img) : null; return WQ.buildPdf(m, { regular: b64(f.regular), bold: b64(f.bold) }, la); }
+async function makeDocx() { const [{ m, img, logo }, f] = await Promise.all([model(), getFonts()]); const la = img ? await logoAsset(logo, img) : null; return WQ.buildDocx(m, f, la); }
+let ready = {}, preparing = {};
+const keyOf = kind => JSON.stringify([st, kind]);
+function prepare(kind) {
+  const key = keyOf(kind);
+  if (ready[kind] && ready[kind].key === key) return Promise.resolve(ready[kind].blob);
+  if (preparing[kind] && preparing[kind].key === key) return preparing[kind].p;
+  const p = (kind === 'pdf' ? makePdf() : makeDocx()).then(blob => { if (keyOf(kind) === key) ready[kind] = { key, blob }; return blob; });
+  preparing[kind] = { key, p }; p.catch(() => {}).finally(() => { if (preparing[kind] && preparing[kind].p === p) preparing[kind] = null; });
+  return p;
+}
+const LABEL = { pdf: 'Скачать PDF', docx: 'Скачать Word' };
+async function download(kind, btn) {
+  if (!checkNets()) return;
+  const name = fileName(kind);
+  const key = keyOf(kind);
+  if (ready[kind] && ready[kind].key === key) { btn.textContent = LABEL[kind]; return deliver(ready[kind].blob, name); }
+  let blob = null;
+  await busy(btn, async () => { blob = await prepare(kind); });
+  if (!blob) return;
+  try { await deliver(blob, name); }
+  catch (e) { btn.textContent = (kind === 'pdf' ? 'PDF готов — сохранить' : 'Word готов — сохранить'); }
+}
+$('#bPdf').onclick = function () { download('pdf', this); };
+$('#bDocx').onclick = function () { download('docx', this); };
+async function openPreview() {
+  $('#bPdf').textContent = LABEL.pdf; $('#bDocx').textContent = LABEL.docx;
+  $('#zw').classList.remove('z'); open('#shPrev');
+  const { m, img } = await model(); drawBig(m, img);
+  // файлы готовим заранее, чтобы «Поделиться» открывалось сразу по нажатию
+  if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); }
+}
+$('#bPrevThumb').onclick = $('#bPreview').onclick = openPreview;
+
+/* ---------- листы ---------- */
+function open(s) { $(s).hidden = false; }
+function close(s) { $(s).hidden = true; }
+document.querySelectorAll('.sheet').forEach(sh => {
+  sh.addEventListener('click', e => { if (e.target === sh || e.target.closest('[data-close]')) { sh.hidden = true; if (sh.id === 'shCrop') crop = null; } });
+});
+let tt; function toast(t) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); } el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => el.hidden = true, 2600); }
+
+/* ---------- старт ---------- */
+(async () => {
+  renderNets(); renderOrient(); renderLogos(); refresh();
+  try { userLogos = await dbAll(); } catch (e) { userLogos = []; }
+  if (st.logo && !findLogo(st.logo)) { st.logo = null; persist(); }
+  renderLogos(); refresh();
+  window.addEventListener('resize', refreshSoon);
+})();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (reloaded) return; reloaded = true; location.reload(); });
+}
+</script>
+</body>
+</html>
