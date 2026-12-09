@@ -33,19 +33,42 @@
   const QZ = 2; // белая рамка вокруг QR, в модулях (входит в размер картинки)
 
   /* ---------- раскладка ---------- */
+  /* ---------- темы ---------- */
+  // Стиль задаёт оформление, палитра — цвета. Классика = вид версии 1.0.
+  const STYLES = {
+    classic: { name: 'Классика', cardPad: 0, frame: false, tile: false, bar: false, pageBg: false },
+    frame:   { name: 'Рамка',    cardPad: 5, frame: true,  tile: false, bar: true,  pageBg: false },
+    night:   { name: 'Ночь',     cardPad: 0, frame: false, tile: true,  bar: true,  pageBg: true }
+  };
+  const PAL = {
+    classic: { bg: '#FFFFFF', ink: '#1F1F1F', accent: '#A8834A', label: '#8C8C8C', card: '#FFFFFF', qr: '#000000' },
+    frame:   { bg: '#FFFFFF', ink: '#1E2B3C', accent: '#3A6EA5', label: '#7A8797', card: '#EEF3F9', qr: '#0F1E33' },
+    night:   { bg: '#15171C', ink: '#FFFFFF', accent: '#D4AF6A', label: '#9AA0AA', card: '#FFFFFF', qr: '#111111' }
+  };
+  function lum(hex) {
+    const v = [1, 3, 5].map(i => parseInt(hex.substr(i, 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  }
+  function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+
   // st: {orient:'L'|'P', nets:[{ssid,pass}]}; logos: [{w,h,s}] (0–3, s — масштаб); measure(text,bold,pt)->мм
-  function layout(st, logos, measure) {
+  // theme: {style:'classic'|'frame'|'night', pal:{bg,ink,accent,label,card,qr}}
+  function layout(st, logos, measure, theme) {
+    theme = theme || { style: 'classic', pal: PAL.classic };
+    const S = STYLES[theme.style] || STYLES.classic;
+    const P = Object.assign({}, PAL[theme.style] || PAL.classic, theme.pal || {});
     logos = (logos || []).filter(l => l && l.w && l.h).slice(0, 3);
     const L = st.orient !== 'P';
     const nets = st.nets.slice(0, 6);
     const N = Math.max(1, nets.length);
     const pw = L ? 297 : 210, ph = L ? 210 : 297;
-    const mx = 15, my = L ? 12 : 15;
+    const mx = S.frame ? 18 : 15, my = (L ? 12 : 15) + (S.frame ? 5 : 0);
     const cw = pw - 2 * mx, ch = ph - 2 * my;
     const rows = GRID[L ? 'L' : 'P'][N];
     const maxCols = Math.max.apply(null, rows);
     const cellW = cw / maxCols;
     const small = N >= 4;
+    const pad = S.cardPad;
 
     // логотипы стоят в ряд по центру, одной высоты; слишком широкие ужимаются
     let logoH = 0, logoW = 0, logoWs = [];
@@ -65,9 +88,9 @@
     const titlePt = small ? 18 : 20, capPt = 10;
     const fixed = (logoH ? logoH + SP.logoAfter * PT : 0) + titlePt * LH * PT + (SP.titleAfter + SP.gridBefore + SP.capBefore) * PT +
       capPt * LH * PT + (rows.length - 1) * SP.rowGap * PT;
-    const availRow = (ch - fixed - 2) / rows.length;
+    const availRow = (ch - fixed - 2) / rows.length - 2 * pad;
     const k = 2.2, txt = (SP.passBefore + SP.qrBefore) * PT;
-    const qMax = Math.min(cellW - 10, L ? 80 : 95);
+    const qMax = Math.min(cellW - 10 - 2 * pad - (S.tile ? 6 : 0), L ? 80 : 95);
     let F = (availRow - txt) / (2 * LH * PT + k);
     let q = k * F;
     if (q > qMax) { q = qMax; F = (availRow - txt - q) / (2 * LH * PT); }
@@ -77,48 +100,75 @@
     q = Math.floor(q * 10) / 10;
 
     // строки сетей: подбираем размер, чтобы влезло по ширине ячейки
+    const lim = cellW - 6 - 2 * pad;
     const lines = nets.map(n => {
       const mk = (label, value, empty) => {
         const v = value || empty;
         let fl = Math.round(F * 0.46 * 2) / 2, fv = F;
-        const w = () => measure(label + ': ', false, fl) + measure(v, true, fv);
-        const lim = cellW - 6;
+        const w = () => measure(label + ': ', false, fl) + measure(v, !!value || label === 'Сеть', fv);
         let guard = 0;
         while (w() > lim && fv > 6 && guard++ < 200) { fv -= 0.5; fl = Math.max(5, Math.round(fv * 0.46 * 2) / 2); }
-        return [{ t: label + ': ', pt: fl, bold: false, color: COL.gray }, { t: v, pt: fv, bold: true, color: value ? COL.ink : '#B9B9B9' }];
+        return { runs: [{ t: label + ': ', pt: fl, bold: false, color: P.label }, { t: v, pt: fv, bold: true, color: value ? P.ink : P.label }], w: w() };
       };
-      return { name: mk('Сеть', n.ssid, 'Имя сети'), pass: mk('Пароль', n.pass, 'без пароля'), qr: qrMatrix(wifiString(n)) };
+      const nm = mk('Сеть', n.ssid, 'Имя сети'), ps = mk('Пароль', n.pass, 'без пароля');
+      if (!n.pass) ps.runs[1].bold = false;
+      return { name: nm.runs, pass: ps.runs, tw: Math.max(nm.w, ps.w), qr: qrMatrix(wifiString(n)) };
     });
-    // без пароля — подпись серым обычным шрифтом
-    lines.forEach((l, i) => { if (!nets[i].pass) { l.pass[1].bold = false; l.pass[1].color = COL.gray; } });
 
     const lineH = F * LH * PT;
-    const cellH = 2 * lineH + txt + q;
-    const H = fixed - (rows.length - 1) * SP.rowGap * PT + rows.length * cellH + (rows.length - 1) * SP.rowGap * PT;
+    const cellH = 2 * lineH + txt + q + 2 * pad;
+    const H = fixed + rows.length * cellH;
     let y = my + Math.max(0, (ch - H) / 2);
-    const items = [];
+    const items = [], deco = [];
+    if (S.pageBg || P.bg.toUpperCase() !== '#FFFFFF') deco.push({ x: 0, y: 0, w: pw, h: ph, r: 0, fill: P.bg });
+    if (S.frame) {
+      deco.push({ x: 7, y: 7, w: pw - 14, h: ph - 14, r: 5, stroke: P.accent, lw: 0.8 });
+      deco.push({ x: 10, y: 10, w: pw - 20, h: ph - 20, r: 3.5, stroke: P.accent, lw: 0.25 });
+    }
     if (logoH) {
       let x = (pw - logoW) / 2;
-      logoWs.forEach((d, i) => { items.push({ type: 'logo', i, x, y: y + (logoH - d.h) / 2, w: d.w, h: d.h, slotX: x, slotH: logoH }); x += d.w + LGAP; });
+      logoWs.forEach((d, i) => { items.push({ type: 'logo', i, x, y: y + (logoH - d.h) / 2, w: d.w, h: d.h }); x += d.w + LGAP; });
       y += logoH + SP.logoAfter * PT;
     }
-    items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: COL.gold }] });
+    items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: P.accent }] });
+    if (S.bar) deco.push({ x: pw / 2 - 9, y: y + titlePt * LH * PT + 1.2, w: 18, h: 0.9, r: 0.45, fill: P.accent });
     y += titlePt * LH * PT + (SP.titleAfter + SP.gridBefore) * PT;
     let idx = 0;
+    const qrBg = S.tile ? P.card : (pad ? P.card : P.bg);
     rows.forEach((n, ri) => {
       const x0 = (pw - n * cellW) / 2;
       for (let c = 0; c < n; c++, idx++) {
         const cx = x0 + cellW * (c + 0.5), l = lines[idx];
-        let yy = y;
+        if (pad) {
+          const cwid = Math.min(cellW - 6, Math.max(q + 2 * pad + 24, l.tw + 2 * pad + 8));
+          deco.push({ x: cx - cwid / 2, y, w: cwid, h: cellH, r: 5, fill: P.card });
+        }
+        let yy = y + pad;
         items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.name }); yy += lineH + SP.passBefore * PT;
         items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.pass }); yy += lineH + SP.qrBefore * PT;
-        items.push({ type: 'qr', x: cx - q / 2, y: yy, size: q, m: l.qr, net: idx });
+        if (S.tile) deco.push({ x: cx - q / 2 - 1.5, y: yy - 1.5, w: q + 3, h: q + 3, r: 3, fill: P.card });
+        items.push({ type: 'qr', x: cx - q / 2, y: yy, size: q, m: l.qr, net: idx, color: P.qr, bg: qrBg });
       }
       y += cellH + (ri < rows.length - 1 ? SP.rowGap * PT : 0);
     });
     y += SP.capBefore * PT;
-    items.push({ type: 'line', cx: pw / 2, y, h: capPt * LH * PT, runs: [{ t: CAPTION, pt: capPt, bold: false, color: COL.gray }] });
-    return { L, pw, ph, mx, my, rows, cellW, F, q, lineH, titlePt, capPt, logoW, logoH, LGAP, items, lines, nets };
+    items.push({ type: 'line', cx: pw / 2, y, h: capPt * LH * PT, runs: [{ t: CAPTION, pt: capPt, bold: false, color: P.label }] });
+    return { L, pw, ph, mx, my, rows, cellW, F, q, lineH, titlePt, capPt, logoW, logoH, LGAP, pad, items, deco, lines, nets, pal: P, qrContrast: contrast(P.qr, qrBg) };
+  }
+
+  function rr(c, d, s) {
+    const r = Math.min(d.r || 0, d.w / 2, d.h / 2) * s, x = d.x * s, y = d.y * s, w = d.w * s, h = d.h * s;
+    c.beginPath();
+    if (c.roundRect && r) c.roundRect(x, y, w, h, r); else if (!r) c.rect(x, y, w, h);
+    else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  }
+  function drawDeco(c, model, s) {
+    c.fillStyle = '#fff'; c.fillRect(0, 0, model.pw * s, model.ph * s);
+    for (const d of model.deco) {
+      rr(c, d, s);
+      if (d.fill) { c.fillStyle = d.fill; c.fill(); }
+      if (d.stroke) { c.strokeStyle = d.stroke; c.lineWidth = d.lw * s; c.stroke(); }
+    }
   }
 
   /* ---------- превью на canvas ---------- */
@@ -128,12 +178,12 @@
     const s = pxPerMm;
     cv.width = Math.round(model.pw * s); cv.height = Math.round(model.ph * s);
     const c = cv.getContext('2d');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+    drawDeco(c, model, s);
     for (const it of model.items) {
       if (it.type === 'logo' && logoImgs[it.i]) { c.imageSmoothingQuality = 'high'; c.drawImage(logoImgs[it.i], it.x * s, it.y * s, it.w * s, it.h * s); }
       if (it.type === 'qr') {
         const n = it.m.length, mod = it.size / (n + 2 * QZ);
-        c.fillStyle = '#000';
+        c.fillStyle = it.color || '#000';
         for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (it.m[r][k]) {
           const x0 = Math.floor((it.x + (k + QZ) * mod) * s), y0 = Math.floor((it.y + (r + QZ) * mod) * s);
           const x1 = Math.floor((it.x + (k + 1 + QZ) * mod) * s), y1 = Math.floor((it.y + (r + 1 + QZ) * mod) * s);
@@ -152,10 +202,10 @@
   }
 
   /* ---------- PNG картинка QR (для Word) ---------- */
-  function qrPng(m, px) {
+  function qrPng(m, px, color, bg) {
     const n = m.length, tot = n + 2 * QZ, mod = Math.max(4, Math.ceil((px || 1000) / tot));
     const cv = document.createElement('canvas'); cv.width = cv.height = tot * mod;
-    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    const c = cv.getContext('2d'); c.fillStyle = bg || '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = color || '#000';
     for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (m[r][k]) c.fillRect((k + QZ) * mod, (r + QZ) * mod, mod, mod);
     return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
   }
@@ -168,11 +218,17 @@
     doc.addFileToVFS('Montserrat-Regular.ttf', fonts.regular); doc.addFont('Montserrat-Regular.ttf', 'Montserrat', 'normal');
     doc.addFileToVFS('Montserrat-Bold.ttf', fonts.bold); doc.addFont('Montserrat-Bold.ttf', 'Montserrat', 'bold');
     doc.setProperties({ title: 'Wi-Fi', creator: 'Wi-Fi QR' });
+    for (const d of model.deco) {
+      const st = d.fill && d.stroke ? 'FD' : d.fill ? 'F' : 'S';
+      if (d.fill) doc.setFillColor(d.fill);
+      if (d.stroke) { doc.setDrawColor(d.stroke); doc.setLineWidth(d.lw); }
+      if (d.r) doc.roundedRect(d.x, d.y, d.w, d.h, Math.min(d.r, d.w / 2, d.h / 2), Math.min(d.r, d.w / 2, d.h / 2), st); else doc.rect(d.x, d.y, d.w, d.h, st);
+    }
     for (const it of model.items) {
       if (it.type === 'logo' && logos[it.i]) doc.addImage(logos[it.i].dataUrl, logos[it.i].fmt, it.x, it.y, it.w, it.h, 'logo' + it.i, 'SLOW');
       if (it.type === 'qr') {
         const n = it.m.length, mod = it.size / (n + 2 * QZ);
-        doc.setFillColor(0, 0, 0);
+        doc.setFillColor(it.color || '#000000');
         for (let r = 0; r < n; r++) {
           let k = 0;
           while (k < n) {
@@ -223,6 +279,15 @@
       '<pic:nvPicPr><pic:cNvPr id="' + id + '" name="' + xe(name) + '"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
       '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu(wMm) + '" cy="' + emu(hMm) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>';
   }
+  function anchorBg(rid, wMm, hMm) {
+    const id = picId++;
+    return '<w:r><w:rPr><w:noProof/><w:sz w:val="2"/></w:rPr><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>' +
+      '<wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+      '<wp:extent cx="' + emu(wMm) + '" cy="' + emu(hMm) + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="' + id + '" name="Фон"/><wp:cNvGraphicFramePr/>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">' +
+      '<pic:nvPicPr><pic:cNvPr id="' + id + '" name="Фон"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="' + rid + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+      '<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu(wMm) + '" cy="' + emu(hMm) + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>';
+  }
   function pImg(rid, wMm, hMm, name, after) {
     return '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="' + Math.round(after * 20) + '" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' + drawing(rid, wMm, hMm, name) + '</w:p>';
   }
@@ -237,7 +302,16 @@
     const it = model.items;
     // отступ сверху, чтобы содержимое стояло по центру листа (как в превью и PDF)
     const top = Math.max(0, it[0].y - model.my);
-    if (top > 0.3) body += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="' + tw(top) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
+    // фон и украшения темы — одной картинкой за текстом на всю страницу
+    let bgRun = '';
+    if (model.deco.length) {
+      const cv = document.createElement('canvas'), s = 8; // ~200 dpi
+      cv.width = Math.round(model.pw * s); cv.height = Math.round(model.ph * s);
+      drawDeco(cv.getContext('2d'), model, s);
+      const png = new Uint8Array(await (await new Promise(r => cv.toBlob(r, 'image/png'))).arrayBuffer());
+      bgRun = anchorBg(addImg(png, 'png'), model.pw, model.ph);
+    }
+    if (top > 0.3 || bgRun) body += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="' + tw(Math.max(top, 0.2)) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>' + bgRun + '</w:p>';
     let i = 0;
     const lg = it.filter(x => x.type === 'logo');
     if (lg.length === 1) { const rid = addImg(logos[0].bytes, logos[0].ext); body += pImg(rid, lg[0].w, lg[0].h, 'Логотип', SP.logoAfter); }
@@ -261,12 +335,12 @@
       body += '<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="0" w:line="' + Math.round(before * 20) + '" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/></w:rPr></w:pPr></w:p>';
       const cwTw = tw(model.cellW);
       body += '<w:tbl><w:tblPr><w:tblW w:w="' + cwTw * n + '" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders>' +
-        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>';
+        '<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="' + tw(model.pad) + '" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="' + tw(model.pad) + '" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0000"/></w:tblPr><w:tblGrid>';
       for (let c = 0; c < n; c++) body += '<w:gridCol w:w="' + cwTw + '"/>';
       body += '</w:tblGrid><w:tr><w:trPr><w:cantSplit/></w:trPr>';
       for (let c = 0; c < n; c++, idx++) {
         const l = model.lines[idx], qi = qrItems[idx];
-        const png = new Uint8Array(await (await qrPng(l.qr, 1200)).arrayBuffer());
+        const png = new Uint8Array(await (await qrPng(l.qr, 1200, qi.color, qi.bg)).arrayBuffer());
         const rid = addImg(png, 'png');
         body += '<w:tc><w:tcPr><w:tcW w:w="' + cwTw + '" w:type="dxa"/></w:tcPr>' +
           pText(l.name, model.lineH, 0, 0) + pText(l.pass, model.lineH, SP.passBefore, 0) +
@@ -298,5 +372,5 @@
     return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
   }
 
-  g.WQ = { layout, drawCanvas, buildPdf, buildDocx, wifiString, qrMatrix, FAM, PT };
+  g.WQ = { layout, drawCanvas, buildPdf, buildDocx, wifiString, qrMatrix, FAM, PT, STYLES, PAL, contrast };
 })(window);
