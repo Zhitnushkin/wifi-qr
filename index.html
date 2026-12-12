@@ -147,41 +147,143 @@ h2 .sp{flex:1}
 .spin{width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 [hidden]{display:none!important}
+
+/* ===== Дизайн 2.0 (декабрь 2026): спокойнее, чище, вкладки вместо длинной ленты ===== */
+:root{
+ --bg:light-dark(#F2F2F7,#000);--ink:light-dark(#111216,#F5F5F7);--mute:light-dark(#6E6E76,#98989F);
+ --glass:light-dark(rgba(255,255,255,.72),rgba(44,44,48,.55));--glass2:light-dark(rgba(255,255,255,.86),rgba(36,36,40,.82));
+ --stroke:light-dark(rgba(255,255,255,.9),rgba(255,255,255,.10));--line:light-dark(rgba(60,60,67,.12),rgba(255,255,255,.08));
+ --hi:light-dark(rgba(255,255,255,1),rgba(255,255,255,.10));--sh:light-dark(0 1px 2px rgba(20,20,40,.04),0 8px 24px rgba(20,20,40,.06)),0 8px 24px rgba(0,0,0,.35));
+ --acc:light-dark(#9A6E33,#E0B877);--accbg:light-dark(rgba(176,138,78,.12),rgba(224,184,119,.14));--field:light-dark(rgba(118,118,128,.08),rgba(118,118,128,.18));
+ --r:22px}
+body{font-size:17px;letter-spacing:-.01em}
+body::before{background:radial-gradient(60% 40% at 0% 0%,light-dark(rgba(214,178,120,.30),rgba(176,138,78,.20)),transparent 70%),
+ radial-gradient(55% 40% at 100% 10%,light-dark(rgba(120,160,255,.22),rgba(70,110,230,.16)),transparent 70%),
+ radial-gradient(70% 50% at 50% 110%,light-dark(rgba(170,140,255,.16),rgba(120,90,230,.12)),transparent 70%)}
+header{margin:8px 12px 0;padding:8px 8px 8px 14px;border-radius:24px}
+header h1{gap:11px}
+header h1 svg{width:34px;height:34px;padding:7px;border-radius:11px;color:#fff;background:linear-gradient(160deg,#D7AE6C,#9A6E33);box-shadow:0 4px 12px rgba(154,110,51,.35)}
+header h1 span{display:flex;flex-direction:column;line-height:1.1;font-size:18px;font-weight:700;letter-spacing:-.02em}
+header h1 small{font-size:12px;font-weight:500;color:var(--mute);letter-spacing:0}
+main{padding:14px 16px 140px}
+.hero{margin:4px 0 14px}
+.paper{display:block;width:100%;border:0;padding:0;background:none;cursor:pointer;border-radius:14px;transition:transform .15s}
+.paper:active{transform:scale(.985)}
+.paper canvas{display:block;width:100%;height:auto;border-radius:12px;background:#fff;box-shadow:0 1px 1px rgba(0,0,0,.04),0 10px 30px light-dark(rgba(30,30,60,.14),rgba(0,0,0,.6)),0 0 0 .5px light-dark(rgba(0,0,0,.08),rgba(255,255,255,.12))}
+.hero.P .paper canvas{width:72%;margin:0 auto}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 4px 0;font-size:14px;color:var(--mute)}
+.link{border:0;background:none;color:var(--acc);font-weight:600;font-size:15px;cursor:pointer;padding:6px 0}
+.tabs{position:sticky;top:calc(env(safe-area-inset-top) + 78px);z-index:4;display:flex;gap:4px;padding:4px;margin:0 0 16px;border-radius:999px;background:var(--glass2);border:1px solid var(--stroke);box-shadow:var(--sh);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%)}
+.tabs button{flex:1;border:0;background:none;border-radius:999px;min-height:40px;font-size:15px;font-weight:600;color:var(--mute);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,color .2s}
+.tabs button.on{background:light-dark(#fff,rgba(255,255,255,.14));color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.tabs b{font-size:12px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--accbg);color:var(--acc);display:inline-grid;place-items:center}
+.tabs b:empty{display:none}
+.pane{display:none}.pane.on{display:block}
+@media (prefers-reduced-motion:no-preference){.pane.on{animation:fade .22s ease-out}@keyframes fade{from{opacity:0;transform:translateY(6px)}}}
+.sec{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--ink);margin:22px 4px 10px}
+.sec:first-child{margin-top:4px}.sec .sp{flex:1}
+.card{border-radius:var(--r);box-shadow:var(--sh);border:1px solid var(--stroke)}
+.net{padding:14px 14px 6px;margin-bottom:12px}
+.nh{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.nh .no{width:26px;height:26px;border-radius:13px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(160deg,#D7AE6C,#9A6E33)}
+.nh .nt{flex:1;font-size:15px;font-weight:600}
+.nh .x{width:34px;height:34px;border-radius:17px;border:0;background:var(--field);color:var(--mute);display:grid;place-items:center;cursor:pointer;padding:0}
+.nh .x svg{width:17px;height:17px}.nh .x:active{color:var(--bad)}
+.fld{display:flex;align-items:center;gap:12px;background:var(--field);border-radius:14px;padding:6px 14px;margin-bottom:8px;border:1.5px solid transparent;transition:border-color .15s,background .15s;cursor:text}
+.fld:focus-within{border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:light-dark(#fff,rgba(118,118,128,.24))}
+.fld svg{width:20px;height:20px;color:var(--acc);flex:none}
+.fld div{flex:1;display:flex;flex-direction:column}
+.fld small{font-size:12px;color:var(--mute);font-weight:500}
+.fld input{border:0;background:none;font-size:18px;font-weight:600;color:var(--ink);padding:2px 0 4px;width:100%;letter-spacing:-.01em}
+.fld input:focus-visible{outline:none}
+.fld input::placeholder{color:var(--mute);font-weight:400;opacity:.6}
+.btn{border-radius:16px;min-height:50px;font-weight:600;background:var(--glass);box-shadow:var(--sh)}
+.btn.add{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);background:var(--accbg);color:var(--acc);box-shadow:none}
+.btn.add span{font-size:22px;font-weight:400;line-height:1}
+.btn.main{background:linear-gradient(180deg,#C9A066,#9A6E33);border:0;border-radius:18px;box-shadow:0 8px 22px rgba(154,110,51,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.note.center{text-align:center}
+.seg{border-radius:16px;padding:4px;box-shadow:var(--sh);background:var(--glass)}
+.seg button{border-radius:12px;min-height:44px;font-weight:600}
+.seg button.on{background:light-dark(#fff,rgba(255,255,255,.14));box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.logos{gap:12px}
+.tile{border-radius:18px;padding:8px 8px 8px;background:var(--glass);border:1.5px solid var(--stroke);box-shadow:var(--sh)}
+.tile .im{border-radius:12px;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.06)}
+.tile.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--accbg),var(--sh)}
+.tile .nm{font-size:12.5px;font-weight:500}
+.themes .tile .th{border-radius:8px}
+.chip{border-radius:14px;padding:6px 12px 6px 6px;background:var(--glass);box-shadow:var(--sh);font-weight:500}
+.chip .sw{border-radius:9px}
+details.more{margin-top:6px;overflow:hidden}
+details.more summary{list-style:none;cursor:pointer;padding:15px 16px;font-size:16px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);transition:transform .2s;margin-right:4px}
+details.more[open] summary::after{transform:rotate(-135deg)}
+details.more[open] summary{border-bottom:1px solid var(--line)}
+.crow{min-height:52px}
+.bar{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+.dock{display:flex;gap:10px;padding:8px;border-radius:26px;background:var(--glass2);border:1px solid var(--stroke);box-shadow:0 10px 40px light-dark(rgba(30,30,60,.18),rgba(0,0,0,.6));-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+.bar .btn{min-height:54px;font-size:17px}
+.bar .btn.main{flex:1}
+.bar .btn.prn{width:auto;min-width:0;padding:0 16px;gap:7px;background:var(--field);border:0;box-shadow:none;color:var(--ink);font-size:15px}
+.sheet .box{border-radius:30px 30px 0 0}
+.sheet .acts .btn{min-height:52px}
+.toast{border-radius:16px;font-weight:500}
+.bar .btn.main{font-size:16px;padding:0 12px;white-space:nowrap}
+.link{white-space:nowrap}.meta{font-size:13px}
+.tile .th.add{font-size:12.5px;font-weight:600;padding:4px 8px}
+
 </style>
 </head>
 <body>
 <div id="app">
  <header>
-  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1.2" fill="currentColor" stroke="none"/></svg>Wi-Fi QR</h1>
+  <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1.2" fill="currentColor" stroke="none"/></svg><span>Wi-Fi QR<small>карточки для печати</small></span></h1>
   <button class="ib" id="bReset" aria-label="Очистить сети" title="Очистить сети"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
  </header>
  <main>
-  <button class="card prev" id="bPrevThumb" aria-label="Открыть просмотр"><canvas id="thumb"></canvas><div class="hint">Так будет выглядеть лист. Нажмите, чтобы открыть крупно</div></button>
+  <section class="hero">
+   <button class="paper" id="bPrevThumb" aria-label="Открыть лист крупно"><canvas id="thumb"></canvas></button>
+   <div class="meta"><span id="metaTxt"></span><button class="link" id="bOpenPrev">Открыть крупно</button></div>
+  </section>
 
-  <h2>Сети <span class="sp"></span><span id="netCount" class="small" style="text-transform:none;letter-spacing:0"></span></h2>
-  <div id="nets"></div>
-  <button class="btn wide" id="bAddNet">+ Добавить сеть</button>
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+   <button role="tab" data-tab="nets">Сети <b id="netBadge"></b></button>
+   <button role="tab" data-tab="look">Оформление</button>
+   <button role="tab" data-tab="logos">Логотипы <b id="logoBadge"></b></button>
+  </nav>
 
-  <h2>Ориентация листа</h2>
-  <div class="seg" id="orient">
-   <button data-o="L"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/></svg>Альбомная</button>
-   <button data-o="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="2"/></svg>Книжная</button>
-  </div>
+  <section class="pane" data-pane="nets">
+   <div id="nets"></div>
+   <button class="btn wide add" id="bAddNet"><span>+</span> Добавить сеть</button>
+   <p class="note center" id="netCount"></p>
+  </section>
 
-  <h2>Оформление листа <span class="sp"></span><button class="pill" id="bEditThemes" hidden>Изменить</button></h2>
-  <div class="logos" id="themes"></div>
-  <h2>Цвета темы <span class="sp"></span><button class="pill" id="bResetCol" hidden>Сбросить</button></h2>
-  <div class="chips" id="palettes"></div>
-  <div class="card" id="colors"></div>
-  <p class="note warn" id="qrWarn" hidden>QR-код и плашка под ним слишком похожи по цвету: телефон может не прочитать код. Сделайте QR темнее или плашку светлее.</p>
+  <section class="pane" data-pane="look">
+   <div class="sec">Ориентация листа</div>
+   <div class="seg" id="orient">
+    <button data-o="L"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="19" height="12" rx="2"/></svg>Альбомная</button>
+    <button data-o="P"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2.5" width="12" height="19" rx="2"/></svg>Книжная</button>
+   </div>
+   <div class="sec">Тема <span class="sp"></span><button class="pill" id="bEditThemes" hidden>Изменить</button></div>
+   <div class="logos themes" id="themes"></div>
+   <div class="sec">Палитра <span class="sp"></span><button class="pill" id="bResetCol" hidden>Сбросить</button></div>
+   <div class="chips" id="palettes"></div>
+   <details class="card more">
+    <summary>Настроить цвета вручную</summary>
+    <div id="colors"></div>
+   </details>
+   <p class="note warn" id="qrWarn" hidden>QR-код и плашка под ним слишком похожи по цвету: телефон может не прочитать код. Сделайте QR темнее или плашку светлее.</p>
+  </section>
 
-  <h2>Логотипы <span class="small" style="text-transform:none;letter-spacing:0">до 3</span> <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></h2>
-  <div class="logos" id="logos"></div>
-  <p class="note" id="logoNote">Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».</p>
-  <div id="sizes" hidden><h2>Размер логотипов на листе</h2><div class="card" id="sizeList"></div></div>
-  <button class="btn wide" id="bRestore" hidden style="margin-top:10px">Вернуть стандартные логотипы</button>
+  <section class="pane" data-pane="logos">
+   <div class="sec">До 3 логотипов на листе <span class="sp"></span><button class="pill" id="bEditLogos">Изменить</button></div>
+   <div class="logos" id="logos"></div>
+   <p class="note" id="logoNote">Нажмите на логотипы, которые нужны на листе (до 3): они встанут в ряд в порядке выбора. Новый логотип можно сфотографировать или выбрать из «Фото».</p>
+   <div id="sizes" hidden><div class="sec">Размер на листе</div><div class="card" id="sizeList"></div></div>
+   <button class="btn wide" id="bRestore" hidden style="margin-top:12px">Вернуть стандартные логотипы</button>
+  </section>
  </main>
- <div class="bar"><div class="in" style="display:flex;gap:10px"><button class="btn main" id="bPreview" style="flex:1">Просмотр и скачивание</button><button class="btn prn" id="bPrint2" aria-label="Печать"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></button></div></div>
+ <div class="bar"><div class="in dock"><button class="btn prn" id="bPrint2" aria-label="Печать"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span>Печать</span></button><button class="btn main" id="bPreview">Просмотр и скачивание</button></div></div>
 </div>
 
 <input type="file" id="file" accept="image/*" hidden>
@@ -462,12 +564,13 @@ $('#bSaveLogo').onclick = async () => {
 /* ---------- сети ---------- */
 function renderNets() {
   const box = $('#nets'); box.innerHTML = '';
+  const IN = 'autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"';
   st.nets.forEach((n, i) => {
     const d = document.createElement('div'); d.className = 'card net';
-    d.innerHTML = '<div class="hd"><span></span>' + (st.nets.length > 1 ? '<button class="x">Удалить</button>' : '') + '</div>' +
-      '<div class="row"><label>Сеть</label><input data-k="ssid" placeholder="Имя сети" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></div>' +
-      '<div class="row"><label>Пароль</label><input data-k="pass" placeholder="Пароль" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>';
-    d.querySelector('.hd span').textContent = st.nets.length > 1 ? 'Сеть ' + (i + 1) : 'Wi-Fi сеть';
+    d.innerHTML = '<div class="nh"><span class="no">' + (i + 1) + '</span><span class="nt"></span>' + (st.nets.length > 1 ? '<button class="x" aria-label="Удалить сеть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>' : '') + '</div>' +
+      '<label class="fld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16.2a5 5 0 0 1 6 0"/><circle cx="12" cy="19.6" r="1.2" fill="currentColor" stroke="none"/></svg><div><small>Имя сети</small><input data-k="ssid" placeholder="Например, Production" ' + IN + ' enterkeyhint="next"></div></label>' +
+      '<label class="fld"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M17 6l3 3"/><path d="M15 8l2 2"/></svg><div><small>Пароль</small><input data-k="pass" placeholder="Пусто — сеть без пароля" ' + IN + ' enterkeyhint="done"></div></label>';
+    d.querySelector('.nt').textContent = st.nets.length > 1 ? 'Сеть ' + (i + 1) : 'Wi-Fi сеть';
     d.querySelectorAll('input').forEach(inp => {
       inp.value = n[inp.dataset.k] || '';
       inp.oninput = () => { n[inp.dataset.k] = inp.value; persist(); refreshSoon(); };
@@ -477,8 +580,25 @@ function renderNets() {
     box.appendChild(d);
   });
   $('#bAddNet').hidden = st.nets.length >= 6;
-  $('#netCount').textContent = st.nets.length + ' из 6 на листе';
+  $('#netCount').textContent = st.nets.length + ' из 6 сетей на листе';
+  updateMeta();
 }
+/* ---------- вкладки и подпись под листом ---------- */
+let tab = sessionStorage.getItem('wifiqr.tab') || 'nets';
+function setTab(t) {
+  tab = t; sessionStorage.setItem('wifiqr.tab', t);
+  document.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { setTab(b.dataset.tab); const tb = $('.tabs'); if (tb.getBoundingClientRect().top < 100) window.scrollTo({ top: $('.hero').offsetTop + $('.hero').offsetHeight - 70, behavior: 'smooth' }); });
+const plural = (n, a, b, c) => { const m = n % 10, h = n % 100; return n + ' ' + (m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 10 || h >= 20) ? b : c); };
+function updateMeta() {
+  const n = st.nets.length, l = st.logos ? st.logos.length : 0;
+  $('#metaTxt').textContent = 'A4 · ' + (st.orient === 'P' ? 'книжный' : 'альбомный') + ' · ' + plural(n, 'сеть', 'сети', 'сетей') + (themeById ? ' · ' + themeById(st.theme).name : '');
+  $('#netBadge').textContent = n; $('#logoBadge').textContent = l || '';
+  $('.hero').classList.toggle('P', st.orient === 'P');
+}
+$('#bOpenPrev').onclick = () => $('#bPreview').click();
 $('#bAddNet').onclick = () => { if (st.nets.length >= 6) return; st.nets.push({ ssid: '', pass: '' }); persist(); renderNets(); refresh(); const ins = document.querySelectorAll('#nets input[data-k=ssid]'); ins[ins.length - 1].focus(); };
 $('#bReset').onclick = () => confirmAsk('Очистить все сети?', 'Имена и пароли будут стёрты. Логотип и ориентация останутся.', 'Очистить', () => { st.nets = [{ ssid: '', pass: '' }]; persist(); renderNets(); refresh(); });
 
@@ -487,10 +607,13 @@ const BUILT_THEMES = Object.keys(WQ.STYLES).map(k => ({ id: k, name: WQ.STYLES[k
 let myThemes = load(K.themes, []);
 if (!st.theme) st.theme = 'classic';
 if (!st.themeColors || typeof st.themeColors !== 'object') st.themeColors = {};
+// «Рамка» стала чёрно-белой: старые цвета рамки сбрасываем один раз
+if (!st.bwFrame) { delete st.themeColors.frame; st.bwFrame = 1; }
 const allThemes = () => BUILT_THEMES.concat(myThemes);
 function themeById(id) { return allThemes().find(t => t.id === id) || BUILT_THEMES[0]; }
 function curTheme(id) { const t = themeById(id || st.theme); return { style: t.style, pal: Object.assign({}, WQ.PAL[t.style], t.pal, st.themeColors[t.id] || {}) }; }
 const LIGHT_PALS = [
+  ['Чёрно-белая', { ink: '#000000', accent: '#000000', label: '#4D4D4D', card: '#FFFFFF', bg: '#FFFFFF', qr: '#000000' }],
   ['Золото', { ink: '#1F1F1F', accent: '#A8834A', label: '#8C8C8C', card: '#F6F1E8', bg: '#FFFFFF', qr: '#000000' }],
   ['Графит', { ink: '#222222', accent: '#5A5A5A', label: '#8E8E8E', card: '#F1F1F1', bg: '#FFFFFF', qr: '#000000' }],
   ['Синий', { ink: '#1E2B3C', accent: '#3A6EA5', label: '#7A8797', card: '#EEF3F9', bg: '#FFFFFF', qr: '#0F1E33' }],
@@ -620,6 +743,7 @@ async function refresh() {
   const { m, img } = await model();
   const c = $('#thumb'); const w = c.clientWidth || 500;
   WQ.drawCanvas(c, m, img, Math.min(6, w * (devicePixelRatio || 2) / m.pw));
+  updateMeta();
   thumbQueue = themeCanvases.slice(); drawThumbs();
   prebuildPdf();
   if (!$('#shPrev').hidden) { drawBig(m, img); if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); } }
@@ -769,7 +893,7 @@ let tt; function toast(t) { let el = $('.toast'); if (!el) { el = document.creat
 
 /* ---------- старт ---------- */
 (async () => {
-  renderNets(); renderOrient(); renderThemes(); renderLogos(); refresh();
+  setTab(tab); renderNets(); renderOrient(); renderThemes(); renderLogos(); refresh();
   try { userLogos = await dbAll(); } catch (e) { userLogos = []; }
   st.logos = st.logos.filter(id => findLogo(id)); persist();
   renderLogos(); refresh();

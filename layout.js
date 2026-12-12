@@ -42,7 +42,8 @@
   };
   const PAL = {
     classic: { bg: '#FFFFFF', ink: '#1F1F1F', accent: '#A8834A', label: '#8C8C8C', card: '#FFFFFF', qr: '#000000' },
-    frame:   { bg: '#FFFFFF', ink: '#1E2B3C', accent: '#3A6EA5', label: '#7A8797', card: '#EEF3F9', qr: '#0F1E33' },
+    // Рамка — под чёрно-белую печать: только чёрные линии, без заливок
+    frame:   { bg: '#FFFFFF', ink: '#000000', accent: '#000000', label: '#4D4D4D', card: '#FFFFFF', qr: '#000000' },
     night:   { bg: '#15171C', ink: '#FFFFFF', accent: '#D4AF6A', label: '#9AA0AA', card: '#FFFFFF', qr: '#111111' }
   };
   function lum(hex) {
@@ -141,7 +142,7 @@
         const cx = x0 + cellW * (c + 0.5), l = lines[idx];
         if (pad) {
           const cwid = Math.min(cellW - 6, Math.max(q + 2 * pad + 24, l.tw + 2 * pad + 8));
-          deco.push({ x: cx - cwid / 2, y, w: cwid, h: cellH, r: 5, fill: P.card });
+          deco.push({ x: cx - cwid / 2, y, w: cwid, h: cellH, r: 5, fill: P.card, stroke: P.accent, lw: 0.35 });
         }
         let yy = y + pad;
         items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.name }); yy += lineH + SP.passBefore * PT;
