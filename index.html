@@ -268,6 +268,7 @@ details.more[open] summary{border-bottom:1px solid var(--line)}
    <div class="logos themes" id="themes"></div>
    <div class="sec">Палитра <span class="sp"></span><button class="pill" id="bResetCol" hidden>Сбросить</button></div>
    <div class="chips" id="palettes"></div>
+   <p class="note" id="bwNote" hidden>Тема «Ч/Б печать» сделана для чёрно-белого принтера: только чёрный цвет, плотные линии, без заливок и серых оттенков. Цвета у неё не меняются.</p>
    <details class="card more">
     <summary>Настроить цвета вручную</summary>
     <div id="colors"></div>
@@ -429,7 +430,7 @@ function askDelete(l) {
 async function deleteLogo(l) {
   if (l.builtin) { hidden.push(l.id); save(K.hidden, hidden); }
   else { await dbDel(l.id).catch(() => {}); userLogos = userLogos.filter(x => x.id !== l.id); if (l.url) URL.revokeObjectURL(l.url); }
-  imgCache.delete(l.id);
+  imgCache.delete(l.id); grayCache.delete(l.id);
   delete st.logoScale[l.id];
   if (st.logos.includes(l.id)) { st.logos = st.logos.filter(x => x !== l.id); persist(); refresh(); }
   renderLogos();
@@ -608,7 +609,7 @@ let myThemes = load(K.themes, []);
 if (!st.theme) st.theme = 'classic';
 if (!st.themeColors || typeof st.themeColors !== 'object') st.themeColors = {};
 // «Рамка» стала чёрно-белой: старые цвета рамки сбрасываем один раз
-if (!st.bwFrame) { delete st.themeColors.frame; st.bwFrame = 1; }
+if ((st.bwFrame || 0) < 2) { delete st.themeColors.frame; st.bwFrame = 2; }
 const allThemes = () => BUILT_THEMES.concat(myThemes);
 function themeById(id) { return allThemes().find(t => t.id === id) || BUILT_THEMES[0]; }
 function curTheme(id) { const t = themeById(id || st.theme); return { style: t.style, pal: Object.assign({}, WQ.PAL[t.style], t.pal, st.themeColors[t.id] || {}) }; }
@@ -696,6 +697,9 @@ $('#bSaveTheme').onclick = () => {
 };
 function renderColors() {
   const t = themeById(st.theme), cur = curTheme(), isNight = t.style === 'night';
+  const bw = t.style === 'frame';
+  document.querySelectorAll('[data-pane=look] .sec')[2].hidden = bw; $('#palettes').hidden = bw; $('details.more').hidden = bw;
+  $('#bwNote').hidden = !bw;
   const pb = $('#palettes'); pb.innerHTML = '';
   for (const [name, p] of (isNight ? DARK_PALS : LIGHT_PALS)) {
     const c = document.createElement('button'); c.className = 'chip';
@@ -729,11 +733,27 @@ document.querySelectorAll('#orient button').forEach(b => b.onclick = () => { st.
 const mctx = document.createElement('canvas').getContext('2d');
 function measure(t, bold, pt) { mctx.font = (bold ? '700 ' : '400 ') + '100px "' + WQ.FAM + '"'; return mctx.measureText(t).width / 100 * pt * WQ.PT; }
 let fontsReady = Promise.all([document.fonts.load('400 20px "WQ Montserrat"'), document.fonts.load('700 20px "WQ Montserrat"')]).catch(() => {});
+const grayCache = new Map();
+function grayImg(id, im) {
+  if (grayCache.has(id)) return grayCache.get(id);
+  const p = new Promise(res => {
+    const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+    const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
+    const d = c.getImageData(0, 0, cv.width, cv.height), a = d.data;
+    for (let i = 0; i < a.length; i += 4) { const y = Math.round(0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]); a[i] = a[i + 1] = a[i + 2] = y; }
+    c.putImageData(d, 0, 0);
+    const g = new Image(); g.onload = () => res(g); g.onerror = () => res(im); g.src = cv.toDataURL('image/png');
+  });
+  grayCache.set(id, p); return p;
+}
 async function model() {
   await fontsReady;
   const ls = st.logos.map(findLogo).filter(Boolean);
   const imgs0 = await Promise.all(ls.map(loadImg));
-  const logo = ls.filter((l, i) => imgs0[i]), img = imgs0.filter(Boolean);
+  const logo = ls.filter((l, i) => imgs0[i]);
+  let img = imgs0.filter(Boolean);
+  // В теме «Ч/Б печать» логотипы тоже чёрно-белые — так превью совпадает с тем, что выйдет на принтере
+  if (curTheme().style === 'frame') img = await Promise.all(img.map((im, i) => grayImg(logo[i].id, im)));
   const m = WQ.layout(st, img.map((im, i) => ({ w: im.naturalWidth, h: im.naturalHeight, s: st.logoScale[logo[i].id] || 1 })), measure, curTheme());
   return { m, img, logo };
 }

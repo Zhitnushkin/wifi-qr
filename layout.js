@@ -37,13 +37,14 @@
   // Стиль задаёт оформление, палитра — цвета. Классика = вид версии 1.0.
   const STYLES = {
     classic: { name: 'Классика', cardPad: 0, frame: false, tile: false, bar: false, pageBg: false },
-    frame:   { name: 'Рамка',    cardPad: 5, frame: true,  tile: false, bar: true,  pageBg: false },
+    // «Ч/Б печать» (раньше «Рамка», ключ frame сохранён): чёрная плашка с WI-FI, уголки-видоискатель вокруг QR, тонкие разделители
+    frame:   { name: 'Ч/Б печать', cardPad: 0, frame: false, tile: false, bar: false, pageBg: false, bw: true },
     night:   { name: 'Ночь',     cardPad: 0, frame: false, tile: true,  bar: true,  pageBg: true }
   };
   const PAL = {
     classic: { bg: '#FFFFFF', ink: '#1F1F1F', accent: '#A8834A', label: '#8C8C8C', card: '#FFFFFF', qr: '#000000' },
     // Рамка — под чёрно-белую печать: только чёрные линии, без заливок
-    frame:   { bg: '#FFFFFF', ink: '#000000', accent: '#000000', label: '#4D4D4D', card: '#FFFFFF', qr: '#000000' },
+    frame:   { bg: '#FFFFFF', ink: '#000000', accent: '#000000', label: '#000000', card: '#FFFFFF', qr: '#000000' },
     night:   { bg: '#15171C', ink: '#FFFFFF', accent: '#D4AF6A', label: '#9AA0AA', card: '#FFFFFF', qr: '#111111' }
   };
   function lum(hex) {
@@ -91,7 +92,7 @@
       capPt * LH * PT + (rows.length - 1) * SP.rowGap * PT;
     const availRow = (ch - fixed - 2) / rows.length - 2 * pad;
     const k = 2.2, txt = (SP.passBefore + SP.qrBefore) * PT;
-    const qMax = Math.min(cellW - 10 - 2 * pad - (S.tile ? 6 : 0), L ? 80 : 95);
+    const qMax = Math.min(cellW - 10 - 2 * pad - (S.tile ? 6 : 0) - (S.bw ? 8 : 0), L ? 80 : 95);
     let F = (availRow - txt) / (2 * LH * PT + k);
     let q = k * F;
     if (q > qMax) { q = qMax; F = (availRow - txt - q) / (2 * LH * PT); }
@@ -101,7 +102,7 @@
     q = Math.floor(q * 10) / 10;
 
     // строки сетей: подбираем размер, чтобы влезло по ширине ячейки
-    const lim = cellW - 6 - 2 * pad;
+    const lim = cellW - 6 - 2 * pad - (S.bw ? 8 : 0);
     const lines = nets.map(n => {
       const mk = (label, value, empty) => {
         const v = value || empty;
@@ -131,7 +132,8 @@
       logoWs.forEach((d, i) => { items.push({ type: 'logo', i, x, y: y + (logoH - d.h) / 2, w: d.w, h: d.h }); x += d.w + LGAP; });
       y += logoH + SP.logoAfter * PT;
     }
-    items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: P.accent }] });
+    items.push({ type: 'line', cx: pw / 2, y, h: titlePt * LH * PT, runs: [{ t: 'WI-FI', pt: titlePt, bold: true, color: S.bw ? P.bg : P.accent }] });
+    if (S.bw) { const tw0 = measure('WI-FI', true, titlePt) + 18, th0 = titlePt * LH * PT + 1.6; deco.push({ x: pw / 2 - tw0 / 2, y: y - 0.8, w: tw0, h: th0, r: th0 / 2, fill: P.accent }); }
     if (S.bar) deco.push({ x: pw / 2 - 9, y: y + titlePt * LH * PT + 1.2, w: 18, h: 0.9, r: 0.45, fill: P.accent });
     y += titlePt * LH * PT + (SP.titleAfter + SP.gridBefore) * PT;
     let idx = 0;
@@ -149,7 +151,17 @@
         items.push({ type: 'line', cx, y: yy, h: lineH, runs: l.pass }); yy += lineH + SP.qrBefore * PT;
         if (S.tile) deco.push({ x: cx - q / 2 - 1.5, y: yy - 1.5, w: q + 3, h: q + 3, r: 3, fill: P.card });
         items.push({ type: 'qr', x: cx - q / 2, y: yy, size: q, m: l.qr, net: idx, color: P.qr, bg: qrBg });
+        if (S.bw) {
+          // уголки «видоискателя» вокруг QR
+          const g = 1.2, t = 0.8, a = Math.max(5, q * 0.16), X0 = cx - q / 2 - g, Y0 = yy - g, X1 = cx + q / 2 + g, Y1 = yy + q + g;
+          [[X0, Y0, 1, 1], [X1, Y0, -1, 1], [X0, Y1, 1, -1], [X1, Y1, -1, -1]].forEach(([x, y2, dx, dy]) => {
+            deco.push({ x: dx > 0 ? x - t : x - a + t, y: dy > 0 ? y2 - t : y2, w: a, h: t, fill: P.accent });
+            deco.push({ x: dx > 0 ? x - t : x, y: dy > 0 ? y2 - t : y2 - a + t, w: t, h: a, fill: P.accent });
+          });
+          if (c > 0) deco.push({ x: x0 + cellW * c - 0.15, y: y + 1, w: 0.3, h: cellH - 2, fill: P.accent });
+        }
       }
+      if (S.bw && ri < rows.length - 1) deco.push({ x: pw / 2 - cw * 0.3, y: y + cellH + SP.rowGap * PT / 2 - 0.15, w: cw * 0.6, h: 0.3, fill: P.accent });
       y += cellH + (ri < rows.length - 1 ? SP.rowGap * PT : 0);
     });
     y += SP.capBefore * PT;
