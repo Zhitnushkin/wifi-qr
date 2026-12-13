@@ -298,6 +298,7 @@ details.more[open] summary{border-bottom:1px solid var(--line)}
  <div class="acts">
   <button class="btn main" id="bPdf">Скачать PDF</button>
   <button class="btn blue" id="bDocx">Скачать Word</button>
+  <button class="btn wide" id="bQr"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></svg> <span>Отправить QR-код</span></button>
   <button class="btn wide" id="bPrint"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg> Печать</button>
   <button class="btn wide" data-close>Закрыть</button>
  </div>
@@ -766,7 +767,7 @@ async function refresh() {
   updateMeta();
   thumbQueue = themeCanvases.slice(); drawThumbs();
   prebuildPdf();
-  if (!$('#shPrev').hidden) { drawBig(m, img); if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); } }
+  if (!$('#shPrev').hidden) { drawBig(m, img); if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); prepare('qr').catch(() => {}); } }
 }
 function drawBig(m, img) { WQ.drawCanvas($('#bigc'), m, img, 7); }
 $('#bigc').onclick = () => $('#zw').classList.toggle('z');
@@ -825,7 +826,7 @@ function prepare(kind) {
   const key = keyOf(kind);
   if (ready[kind] && ready[kind].key === key) return Promise.resolve(ready[kind].blob);
   if (preparing[kind] && preparing[kind].key === key) return preparing[kind].p;
-  const p = (kind === 'pdf' ? makePdf() : makeDocx()).then(blob => { if (keyOf(kind) === key) ready[kind] = { key, blob }; return blob; });
+  const p = (kind === 'pdf' ? makePdf() : kind === 'qr' ? makeQrs() : makeDocx()).then(blob => { if (keyOf(kind) === key) ready[kind] = { key, blob }; return blob; });
   preparing[kind] = { key, p }; p.catch(() => {}).finally(() => { if (preparing[kind] && preparing[kind].p === p) preparing[kind] = null; });
   return p;
 }
@@ -842,13 +843,50 @@ async function download(kind, btn) {
   catch (e) { btn.textContent = (kind === 'pdf' ? 'PDF готов — сохранить' : 'Word готов — сохранить'); }
 }
 $('#bPdf').onclick = function () { download('pdf', this); };
+/* ---------- отдельные QR-коды картинками ---------- */
+// Каждая сеть — свой JPEG: QR (всегда чёрный на белом, чтобы точно сканировался) и под ним имя сети и пароль.
+async function makeQrs() {
+  await fontsReady;
+  const F = '"WQ Montserrat", Montserrat, sans-serif', used = {}, out = [];
+  for (const n of st.nets) {
+    const m = WQ.qrMatrix(WQ.wifiString(n)), N = m.length, Q = 4, W = 1200;
+    const mod = Math.floor(W / (N + 2 * Q)), qs = mod * (N + 2 * Q), ox = Math.round((W - qs) / 2);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = W + 230;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.fillStyle = '#000';
+    for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (m[r][k]) c.fillRect(ox + (k + Q) * mod, ox + (r + Q) * mod, mod, mod);
+    const fit = (txt, wt, px) => { do { c.font = wt + ' ' + px + 'px ' + F; } while (c.measureText(txt).width > W - 80 && (px -= 2) > 20); };
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#1F1F1F';
+    const ssid = (n.ssid || '').trim(), pass = n.pass ? 'Пароль: ' + n.pass : 'Без пароля';
+    fit(ssid, '700', 72); c.fillText(ssid, W / 2, W + 60);
+    c.fillStyle = '#555'; fit(pass, '400', 50); c.fillText(pass, W / 2, W + 150);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.92));
+    let base = ('QR Wi-Fi — ' + ssid).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 70).trim();
+    used[base] = (used[base] || 0) + 1; if (used[base] > 1) base += ' (' + used[base] + ')';
+    out.push(new File([blob], base + '.jpg', { type: 'image/jpeg' }));
+  }
+  return out;
+}
+function qrLabel() { $('#bQr span').textContent = st.nets.length > 1 ? 'Отправить QR-коды (' + st.nets.length + ')' : 'Отправить QR-код'; }
+async function sendQrs(btn) {
+  if (!checkNets()) return;
+  const key = keyOf('qr');
+  let files = ready.qr && ready.qr.key === key ? ready.qr.blob : null;
+  if (!files) { await busy(btn, async () => { files = await prepare('qr'); }); qrLabel(); if (!files) return; }
+  if (navigator.canShare && navigator.canShare({ files })) {
+    try { await navigator.share({ files }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; if (e && e.name === 'NotAllowedError') return toast('Картинки готовы — нажмите кнопку ещё раз'); }
+  }
+  // компьютер: скачиваем по очереди
+  files.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }, i * 400));
+}
+$('#bQr').onclick = function () { sendQrs(this); };
 $('#bDocx').onclick = function () { download('docx', this); };
 async function openPreview() {
   $('#bPdf').textContent = LABEL.pdf; $('#bDocx').textContent = LABEL.docx;
-  $('#zw').classList.remove('z'); open('#shPrev');
+  $('#zw').classList.remove('z'); qrLabel(); open('#shPrev');
   const { m, img } = await model(); drawBig(m, img);
   // файлы готовим заранее, чтобы «Поделиться» открывалось сразу по нажатию
-  if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); }
+  if (st.nets.every(n => (n.ssid || '').trim())) { prepare('pdf').catch(() => {}); prepare('docx').catch(() => {}); prepare('qr').catch(() => {}); }
 }
 $('#bPrevThumb').onclick = $('#bPreview').onclick = openPreview;
 
